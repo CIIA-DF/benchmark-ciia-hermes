@@ -3,6 +3,8 @@
 .env.*
 .venv
 data
+# Documentos do SEI versionados não podem entrar na imagem publicada.
+pipelines/**/app/data
 backups
 results
 **/__pycache__

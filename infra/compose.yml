@@ -54,6 +54,44 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+  worker-hermes:
+    profiles: [agents]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: [python, -m, agents.worker, --executor, hermes, --adapter, 'agents.hermes.adapter:adapter']
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_WORKER_TOKEN: ${HERMES_WORKER_TOKEN:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      # A imagem não tem .git; informe o commit avaliado.
+      GIT_COMMIT: ${GIT_COMMIT:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  worker-langgraph:
+    profiles: [agents]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: [python, -m, agents.worker, --executor, langgraph, --adapter, 'agents.langgraph.bridge:adapter']
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_WORKER_TOKEN: ${LANGGRAPH_WORKER_TOKEN:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      # A imagem não tem .git; informe o commit avaliado.
+      GIT_COMMIT: ${GIT_COMMIT:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
   portal:
     build:
       context: ..

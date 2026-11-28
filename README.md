@@ -71,7 +71,7 @@ Para HTTP e Compose, veja o [início rápido detalhado](docs/00-comece-aqui/01-i
 flowchart LR
     E[Exportação manual do SEI] --> D[Pipeline de documentos]
     D --> DB[(Corpus e metadados)]
-    H[Hermes: integração pendente] --> B[Backend: ferramentas HTTP]
+    H[Hermes: adaptador ReAct experimental] --> B[Backend: ferramentas]
     L[LangGraph: integração pendente] --> B
     B --> DB
     H <--> M[Endpoint LLM externo]

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from time import perf_counter, time
 from typing import Any, Literal, Protocol
 
+import httpx
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -14,12 +15,15 @@ from contracts.models import ToolContext
 
 ExecutionLevel = Literal["assisted", "chained", "resumable"]
 
+INVALID_CALL_REPLY = "Argumentos inválidos: envie um objeto JSON válido para a ferramenta."
+OVER_BUDGET_REPLY = "Limite de chamadas a ferramentas atingido; esta chamada não foi executada."
+
 
 @dataclass(frozen=True)
 class ExecutionLimits:
     """Limites por execução completa, incluindo continuações checkpointed."""
 
-    max_model_calls: int = 12
+    max_model_calls: int = 10
     max_tool_calls: int = 8
     timeout_seconds: float = 120
 
@@ -79,35 +83,72 @@ def make_backend_tools(client: ToolClientLike, context: ToolContext) -> list[Bas
 
     base = _context_payload(context)
 
+    def call_backend(name: str, arguments: dict) -> dict:
+        """Devolve falhas HTTP ao modelo, como o Hermes, em vez de abortar o grafo."""
+
+        try:
+            return client.call(name, arguments)
+        except httpx.HTTPStatusError as exc:
+            try:
+                body = exc.response.json()
+                error = {"code": body["code"], "message": body["message"]}
+            except (ValueError, KeyError, TypeError):
+                error = {
+                    "code": f"http_{exc.response.status_code}",
+                    "message": "A chamada da ferramenta falhou.",
+                }
+            return {"error": error}
+        except httpx.HTTPError:
+            return {
+                "error": {
+                    "code": "backend_unavailable",
+                    "message": "Falha de comunicação com o backend.",
+                }
+            }
+
     @tool
     def consultar_processo() -> dict:
         """Consulta os metadados do processo selecionado."""
 
-        return client.call("consultar_processo", dict(base))
+        return call_backend("consultar_processo", dict(base))
 
     @tool
     def buscar_documentos(query: str, limit: int = 5) -> dict:
         """Busca trechos literais nos documentos do processo."""
 
-        return client.call("buscar_documentos", {**base, "query": query, "limit": limit})
+        return call_backend("buscar_documentos", {**base, "query": query, "limit": limit})
 
     @tool
     def ler_documento(document_id: str) -> dict:
         """Lê as páginas completas de um documento."""
 
-        return client.call("ler_documento", {**base, "document_id": document_id})
+        return call_backend("ler_documento", {**base, "document_id": document_id})
 
     return [consultar_processo, buscar_documentos, ler_documento]
 
 
-def route_after_model(state: GraphState) -> Literal["tools", "budget_end", "__end__"]:
-    """Executa chamadas válidas dentro do orçamento; encerra respostas finais."""
+def _reply_to_calls(calls: list, content: str) -> list[ToolMessage]:
+    """Toda chamada pedida pelo modelo precisa de resposta no histórico."""
+
+    return [
+        ToolMessage(content=content, tool_call_id=call["id"], status="error")
+        for call in calls
+        if call.get("id")
+    ]
+
+
+def route_after_model(
+    state: GraphState,
+) -> Literal["tools", "invalid_calls", "budget_end", "__end__"]:
+    """Executa chamadas dentro do orçamento; encerra respostas finais."""
 
     last_message = state["messages"][-1]
-    if not isinstance(last_message, AIMessage) or not last_message.tool_calls:
+    if not isinstance(last_message, AIMessage):
         return END
-    requested = len(last_message.tool_calls)
-    if time() >= state["deadline_at"] or state["tool_calls"] + requested > state["max_tool_calls"]:
+    if not last_message.tool_calls:
+        invalid = last_message.invalid_tool_calls and state["status"] == "running"
+        return "invalid_calls" if invalid else END
+    if time() >= state["deadline_at"] or state["tool_calls"] >= state["max_tool_calls"]:
         return "budget_end"
     return "tools"
 
@@ -147,9 +188,10 @@ def build_graph(
                 ],
                 "status": "budget_exhausted",
             }
-        response = model_with_tools.invoke(
-            [SystemMessage(content=system_prompt), *state["messages"]]
-        )
+        # No nível assistido, a síntese após a única consulta não oferece ferramentas.
+        synthesis = level == "assisted" and state["tool_calls"] >= state["max_tool_calls"]
+        selected_model = model if synthesis else model_with_tools
+        response = selected_model.invoke([SystemMessage(content=system_prompt), *state["messages"]])
         finished_after_deadline = time() >= state["deadline_at"]
         usage = response.usage_metadata or {}
         return {
@@ -162,7 +204,7 @@ def build_graph(
                 "deadline_exceeded"
                 if finished_after_deadline
                 else "running"
-                if response.tool_calls
+                if response.tool_calls or response.invalid_tool_calls
                 else "completed"
             ),
         }
@@ -171,16 +213,27 @@ def build_graph(
         node_started = perf_counter()
         previous_records = getattr(client, "records", [])
         offset = len(previous_records)
-        result = tool_executor.invoke(state)
         last_message = state["messages"][-1]
-        requested = len(last_message.tool_calls) if isinstance(last_message, AIMessage) else 0
+        # Um pedido paralelo maior que o saldo executa só o que cabe no orçamento.
+        remaining = state["max_tool_calls"] - state["tool_calls"]
+        allowed = last_message.tool_calls[:remaining]
+        selected = last_message.model_copy(update={"tool_calls": allowed})
+        result = tool_executor.invoke({**state, "messages": [*state["messages"][:-1], selected]})
         new_records = getattr(client, "records", [])[offset:]
         return {
-            **result,
-            "tool_calls": state["tool_calls"] + requested,
+            "messages": [
+                *result["messages"],
+                *_reply_to_calls(last_message.tool_calls[remaining:], OVER_BUDGET_REPLY),
+                *_reply_to_calls(last_message.invalid_tool_calls, INVALID_CALL_REPLY),
+            ],
+            "tool_calls": state["tool_calls"] + len(allowed),
             "tool_call_records": [*state["tool_call_records"], *new_records],
             "elapsed_ms": state["elapsed_ms"] + (perf_counter() - node_started) * 1000,
         }
+
+    def invalid_calls(state: GraphState) -> dict:
+        calls = state["messages"][-1].invalid_tool_calls
+        return {"messages": _reply_to_calls(calls, INVALID_CALL_REPLY)}
 
     def budget_end(state: GraphState) -> dict:
         last_message = state["messages"][-1]
@@ -193,21 +246,22 @@ def build_graph(
                 "não foram executadas."
             )
         )
-        tool_messages = [ToolMessage(content=reason, tool_call_id=call["id"]) for call in calls]
         return {
-            "messages": [*tool_messages, AIMessage(content=reason)],
+            "messages": [*_reply_to_calls(calls, reason), AIMessage(content=reason)],
             "status": "deadline_exceeded" if time() >= state["deadline_at"] else "budget_exhausted",
         }
 
     builder = StateGraph(GraphState)
     builder.add_node("model", call_model)
     builder.add_node("tools", call_tools)
+    builder.add_node("invalid_calls", invalid_calls)
     builder.add_node("budget_end", budget_end)
     builder.add_edge(START, "model")
     builder.add_conditional_edges(
-        "model", route_after_model, {"tools": "tools", "budget_end": "budget_end", END: END}
+        "model", route_after_model, ["tools", "invalid_calls", "budget_end", END]
     )
     builder.add_edge("tools", "model")
+    builder.add_edge("invalid_calls", "model")
     builder.add_edge("budget_end", END)
     return builder.compile(checkpointer=checkpointer)
 
@@ -250,7 +304,33 @@ def checkpoint_config(context: ToolContext) -> dict[str, dict[str, str]]:
     return {"configurable": {"thread_id": str(context.run_id)}}
 
 
-def follow_up_state(task: str) -> dict:
-    """Anexa uma nova instrução sem zerar mensagens, contadores ou orçamento."""
+def follow_up_state(
+    task: str, previous: dict | None = None, *, timeout_seconds: float | None = None
+) -> dict:
+    """Anexa uma nova instrução sem zerar mensagens, contadores ou orçamento.
 
-    return {"task": task, "messages": [HumanMessage(content=task)], "status": "running"}
+    Com o estado anterior, o prazo passa a ser o tempo de execução ainda não
+    consumido (a pausa não conta) e chamadas interrompidas recebem resposta.
+    """
+
+    previous = previous or {}
+    messages = previous.get("messages", [])
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    pending = [
+        call
+        for message in messages
+        if isinstance(message, AIMessage)
+        for call in [*message.tool_calls, *message.invalid_tool_calls]
+        if call.get("id") not in answered
+    ]
+    update = {
+        "task": task,
+        "messages": [
+            *_reply_to_calls(pending, "Execução interrompida antes do resultado."),
+            HumanMessage(content=task),
+        ],
+        "status": "running",
+    }
+    if timeout_seconds is not None and previous:
+        update["deadline_at"] = time() + max(0, timeout_seconds - previous["elapsed_ms"] / 1000)
+    return update

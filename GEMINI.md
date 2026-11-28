@@ -11,7 +11,7 @@ Estado atual (confirme em [project-status.md](docs/01-overview/project-status.md
 - Implementado: corpus sintético paginado, chunks rastreáveis, ingestão transacional, `consultar_processo`, `buscar_documentos` (substring literal) e `ler_documento`; testes, CI e Compose preparados.
 - Somente contrato (HTTP 501): `consultar_requisitos`, `registrar_pendencia`, `salvar_minuta`.
 - Pendente: PDF/OCR, recuperação semântica, migrações gerais, autenticação, integração concreta de provedor/modelo, Hermes, coleta e implantação. **Não há resultados comparativos.**
-- Hermes: repositório, URL e versão **pendentes de confirmação**. LangGraph: níveis, limites, checkpoints e adaptador do executor estão disponíveis; provedor e endpoint permanecem pendentes.
+- Hermes: repositório, URL e versão **pendentes de confirmação**. LangGraph: níveis, limites, checkpoints e adaptador do executor estão disponíveis; há fábrica compatível com OpenAI; a validação com modelo real permanece pendente.
 
 ## 2. Início obrigatório de toda tarefa
 

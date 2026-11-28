@@ -18,8 +18,20 @@ from agents.hermes.adapter import (
     create_adapter,
 )
 from agents.hermes.tools import catalog_version, inject_tool_context
-from agents.interface import ModelConfig, ToolClient
+from agents.interface import ModelConfig
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
+
+
+class StubToolClient:
+    # O ToolClient v0.2 exige reserva; aqui só interessa o que o adaptador envia.
+    def __init__(self, base_url):
+        self.base_url = base_url
+
+    def call(self, name, arguments):
+        with httpx.Client(base_url=self.base_url) as client:
+            response = client.post(f"/tools/{name}", json=arguments)
+        response.raise_for_status()
+        return response.json()
 
 
 def _mock_openai_client(monkeypatch, responses, mock_model_config=True):
@@ -66,7 +78,7 @@ def _mock_openai_client(monkeypatch, responses, mock_model_config=True):
 
     def create_tool_client(base_url):
         tool_client_urls.append(base_url)
-        return ToolClient(base_url)
+        return StubToolClient(base_url)
 
     monkeypatch.setattr("agents.hermes.adapter.ToolClient", create_tool_client)
     return requests, tool_requests, llm_headers, tool_client_urls
@@ -277,6 +289,7 @@ def test_hermes_adapter_handles_backend_tool_error(monkeypatch):
             request = httpx.Request("POST", f"http://test{url}")
             return httpx.Response(200, json=payload, request=request)
 
+    monkeypatch.setattr("agents.hermes.adapter.ToolClient", StubToolClient)
     monkeypatch.setattr("agents.hermes.adapter.httpx.Client", MockClient)
     monkeypatch.setattr(
         "agents.hermes.adapter._model_config_from_environment",
@@ -587,8 +600,8 @@ def test_hermes_adapter_injects_context_and_uses_backend_url(monkeypatch):
 
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("BACKEND_URL", "http://custom-backend:9000")
+    monkeypatch.setattr("agents.hermes.adapter.ToolClient", StubToolClient)
     monkeypatch.setattr("agents.hermes.adapter.httpx.Client", MockClient)
-    monkeypatch.setattr("agents.interface.httpx.Client", MockClient)
     monkeypatch.setattr(
         "agents.hermes.adapter.ModelConfig.from_environment",
         lambda: type(
@@ -873,6 +886,7 @@ def test_hermes_adapter_end_to_end_against_local_backend_app(monkeypatch, tmp_pa
 
     from pipelines.documents.ingest import chunk_document, load_fixture
     from services.backend.app import create_app
+    from services.backend.auth import provision
     from services.backend.storage import ingest, initialize, make_engine
 
     db_path = tmp_path / "e2e_hermes.db"
@@ -881,14 +895,44 @@ def test_hermes_adapter_end_to_end_against_local_backend_app(monkeypatch, tmp_pa
     examples_dir = Path(__file__).resolve().parents[2] / "examples"
     process, document = load_fixture(examples_dir)
     ingest(engine, process, document, chunk_document(document))
+    operator, worker = uuid4().hex, uuid4().hex
+    grants = [(process.process_id, process.corpus_version)]
+    provision(engine, "op-e2e", operator, "operator", grants)
+    provision(engine, "hermes-e2e", worker, "worker", grants, executor="hermes")
+    monkeypatch.setenv("ENABLED_EXECUTORS", "hermes")
     app = create_app(engine)
+    http = TestClient(app)
+    created = http.post(
+        "/runs",
+        headers={"Authorization": f"Bearer {operator}"},
+        json={
+            "process_id": process.process_id,
+            "corpus_version": process.corpus_version,
+            "requirements_version": process.requirements_version,
+            "executor": "hermes",
+            "task": "Tarefa fictícia",
+            "task_id": "DEV-001",
+            "idempotency_key": str(uuid4()),
+        },
+    )
+    assert created.status_code == 202, created.text
+    claim = http.post(
+        "/runs/claim",
+        headers={"Authorization": f"Bearer {worker}"},
+        json={"executor": "hermes"},
+    ).json()
 
     class InProcessToolClient:
-        def __init__(self, fastapi_app):
-            self.http = TestClient(fastapi_app)
-
         def call(self, name, arguments):
-            resp = self.http.post(f"/tools/{name}", json=arguments)
+            resp = http.post(
+                f"/tools/{name}",
+                json=arguments,
+                headers={
+                    "Authorization": f"Bearer {worker}",
+                    "X-Run-Token": claim["run_token"],
+                    "X-Tool-Call-Id": str(uuid4()),
+                },
+            )
             resp.raise_for_status()
             return resp.json()
 
@@ -947,13 +991,8 @@ def test_hermes_adapter_end_to_end_against_local_backend_app(monkeypatch, tmp_pa
     ]
     requests, _, _, _ = _mock_openai_client(monkeypatch, responses)
 
-    context = ToolContext(
-        run_id=uuid4(),
-        process_id="PROC-DEMO-001",
-        corpus_version="synthetic-v1",
-        requirements_version="demo-v1",
-    )
-    hermes = HermesAdapter(tool_client=InProcessToolClient(app))
+    context = ToolContext.model_validate(claim["context"])
+    hermes = HermesAdapter(tool_client=InProcessToolClient())
     prompt = (
         "Consulte a previsão de entrega do material didático e informe a fonte "
         "e o limite da exportação."

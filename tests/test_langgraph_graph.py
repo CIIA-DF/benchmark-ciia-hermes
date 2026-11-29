@@ -13,6 +13,7 @@ from agents.langgraph.graph import (
     make_backend_tools,
 )
 from agents.langgraph.persistence import open_persistent_checkpointer
+from contracts.catalog import openai_tools
 from contracts.models import ToolContext
 
 
@@ -31,7 +32,7 @@ class FakeModel:
         self.invocations = []
 
     def bind_tools(self, tools):
-        self.tools = {item.name: item for item in tools}
+        self.tools = {item["function"]["name"]: item for item in tools}
         return self
 
     def invoke(self, messages):
@@ -68,7 +69,7 @@ def test_graph_executes_dynamic_model_tool_model_cycle_and_passes_task():
     result = graph.invoke(initial_state("Consultar o processo."))
 
     assert [name for name, _ in client.calls] == ["consultar_processo"]
-    assert client.calls[0][1]["process_id"] == "PROC-DEMO-001"
+    assert client.calls[0][1] == {}  # o contexto é injetado pelo cliente comum
     assert result["llm_calls"] == 2
     assert result["tool_calls"] == 1
     assert result["status"] == "completed"
@@ -79,9 +80,21 @@ def test_graph_executes_dynamic_model_tool_model_cycle_and_passes_task():
     )
 
 
-def test_tool_surface_only_contains_implemented_read_tools():
-    names = {item.name for item in make_backend_tools(FakeClient(), context())}
-    assert names == {"consultar_processo", "buscar_documentos", "ler_documento"}
+def test_tool_surface_is_the_shared_catalog():
+    tools = make_backend_tools(FakeClient())
+    assert [item.name for item in tools] == [i["function"]["name"] for i in openai_tools()]
+
+
+def test_model_cannot_override_the_execution_context():
+    client = FakeClient()
+    model = FakeModel(
+        [
+            tool_call("ler_documento", {"document_id": "D", "process_id": "OUTRO"}, "call-1"),
+            AIMessage(content="ok"),
+        ]
+    )
+    build_graph(model, client, context()).invoke(initial_state("Ler."))
+    assert client.calls == [("ler_documento", {"document_id": "D"})]
 
 
 def test_assisted_level_enforces_one_backend_call():
@@ -103,7 +116,7 @@ def test_assisted_level_enforces_one_backend_call():
     assert "Limite de chamadas" in result["messages"][-1].content
 
 
-def test_model_call_budget_stops_cycle_after_tool_result():
+def test_last_model_call_cannot_request_tools():
     client = FakeClient()
     model = FakeModel([tool_call("consultar_processo", {}, "call-1")])
     limits = ExecutionLimits(max_model_calls=1, max_tool_calls=3)
@@ -111,10 +124,10 @@ def test_model_call_budget_stops_cycle_after_tool_result():
 
     result = graph.invoke(initial_state("Consultar.", limits=limits))
 
-    assert len(client.calls) == 1
+    assert client.calls == []  # como no Hermes: a última resposta não executa ferramentas
     assert result["llm_calls"] == 1
     assert result["status"] == "budget_exhausted"
-    assert "limite de chamadas ao modelo" in result["messages"][-1].content
+    assert "chamadas ao modelo" in result["messages"][-1].content
 
 
 def test_execution_deadline_prevents_starting_model_call():

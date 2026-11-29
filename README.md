@@ -20,6 +20,21 @@
 
 ---
 
+## Backend e chat: implementação local em revisão
+
+As seis tools, memória por conversa, execuções autenticadas, SSE e migrações
+estão disponíveis na frente Backend. O chat local não exige login; o marcador
+pseudônimo de participante serve à análise. O simulador não chama LLM e os
+adaptadores reais continuam dependentes das respectivas equipes.
+
+[PRD](docs/02-arquitetura/backend-prd.md) ·
+[TDD](docs/02-arquitetura/backend-tdd.md) ·
+[Operação local](docs/04-operacoes/chat.md) ·
+[Integração dos agentes](docs/04-operacoes/integracao-agentes.md).
+
+As descrições v0.1 abaixo preservam a base publicada anterior; o estado atual
+local está nos documentos acima e no relatório de validação.
+
 ## Sobre o projeto
 
 Este repositório compara duas implementações de agentes, **Hermes** e **LangGraph**, executadas sobre o **mesmo corpus**, as **mesmas ferramentas HTTP** e o **mesmo modelo de linguagem**. A pergunta de pesquisa:
@@ -56,7 +71,7 @@ Para HTTP e Compose, veja o [início rápido detalhado](docs/00-comece-aqui/01-i
 flowchart LR
     E[Exportação manual do SEI] --> D[Pipeline de documentos]
     D --> DB[(Corpus e metadados)]
-    H[Hermes: integração pendente] --> B[Backend: ferramentas HTTP]
+    H[Hermes: adaptador ReAct experimental] --> B[Backend: ferramentas]
     L[LangGraph: integração pendente] --> B
     B --> DB
     H <--> M[Endpoint LLM externo]
@@ -115,7 +130,7 @@ Há também uma [proposta de benchmark em duas camadas](docs/02-arquitetura/prop
 
 **Implementado:** corpus sintético paginado, chunks rastreáveis, ingestão transacional, consulta de processo, busca textual filtrada e leitura de documento; testes e comandos locais. Compose e CI estão preparados para PostgreSQL.
 
-**Pendente:** PDF/OCR, recuperação semântica, requisitos validados, ferramentas de escrita, autenticação/autorização, migrações gerais e implantação. O adaptador LangGraph, níveis, limites, checkpoint local e persistência revisável de `ExperimentRun` estão implementados nesta branch; há fábrica de modelo compatível com OpenAI e o comando `agents.langgraph.run`. Validação com modelo real, equivalência com Hermes e coleta comparativa continuam pendentes.
+**Pendente:** PDF/OCR, recuperação semântica, requisitos validados, ferramentas de escrita, autenticação, migrações, persistência de `ExperimentRun`, agentes reais, coleta experimental e implantação. O repositório e a versão do Hermes ainda precisam ser confirmados.
 
 > [!IMPORTANT]
 > **Ainda não há resultados comparativos.** Os [PDFs originais](docs/README.md) são propostas históricas e não comprovam marcos, implantação nem preços atuais. Veja [status e evidências](docs/01-overview/project-status.md) e o [backlog](docs/01-overview/backlog.md).

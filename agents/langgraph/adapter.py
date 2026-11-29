@@ -3,12 +3,12 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from hashlib import sha256
 from threading import Lock
 from time import perf_counter
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
+import httpx
 from langchain_core.messages import AIMessage
 
 from agents.interface import AgentAdapter, ModelConfig
@@ -23,6 +23,8 @@ from agents.langgraph.graph import (
     follow_up_state,
     initial_state,
 )
+from agents.protocol import calculate_cost_usd, prompt_sha256
+from contracts.catalog import catalog_version, openai_tools
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
 
 
@@ -63,7 +65,10 @@ class RecordingToolClient:
         started = perf_counter()
         status = "ok"
         try:
-            return self.client.call(name, arguments)
+            result = self.client.call(name, arguments)
+            if isinstance(result, dict) and "error" in result:
+                status = "error"
+            return result
         except BaseException:
             status = "error"
             raise
@@ -110,6 +115,7 @@ class LangGraphAdapter(AgentAdapter):
         checkpointer=None,
         system_prompt: str | None = None,
         model_parameters: dict[str, str | float | int | bool] | None = None,
+        raise_on_failure: bool = False,
     ):
         if level == "resumable" and checkpointer is None:
             raise ValueError("O nível resumable requer um checkpointer persistente.")
@@ -123,6 +129,7 @@ class LangGraphAdapter(AgentAdapter):
         self.checkpointer = checkpointer
         self.system_prompt = system_prompt
         self.model_parameters = dict(model_parameters or {})
+        self.raise_on_failure = raise_on_failure
 
     @classmethod
     def from_environment(
@@ -160,7 +167,7 @@ class LangGraphAdapter(AgentAdapter):
         if self.system_prompt is not None:
             graph_kwargs["system_prompt"] = self.system_prompt
         graph = build_graph(self.model, self.tool_client, context, **graph_kwargs)
-        config = checkpoint_config(context) if self.level == "resumable" else None
+        config = checkpoint_config(context) if self.level == "resumable" else {}
         # Queda do processo pode deixar checkpoint sem registro; sem checkpoint não há retomada.
         checkpoint = graph.get_state(config).values if resume else {}
         if resume and not checkpoint:
@@ -172,12 +179,28 @@ class LangGraphAdapter(AgentAdapter):
         )
         # O último estado emitido preserva as métricas mesmo se um nó falhar.
         state: dict = dict(checkpoint)
-        failure_category = None
+        failure = None
         try:
-            for snapshot in graph.stream(initial, config, stream_mode="values"):
+            # Ferramentas em sequência, como no Hermes; a recursão nunca é o primeiro limite.
+            run_config = {
+                **config,
+                "max_concurrency": 1,
+                "recursion_limit": 2 * limits.max_model_calls + 5,
+            }
+            for snapshot in graph.stream(initial, run_config, stream_mode="values"):
                 state = snapshot
         except Exception as exc:
-            failure_category = type(exc).__name__
+            failure = exc
+        failure_category = type(failure).__name__ if failure else None
+        if self.raise_on_failure:
+            # No worker, falha e limite estourado encerram o run como no Hermes.
+            if failure:
+                # O SDK embrulha o timeout HTTP; a ponte precisa dele para classificar.
+                if isinstance(failure.__cause__, httpx.TimeoutException):
+                    raise failure.__cause__
+                raise failure
+            if state.get("status") != "completed":
+                raise RuntimeError("Limite de execução do LangGraph excedido.")
         measured_ms = max(0, (perf_counter() - started) * 1000)
         messages = state.get("messages", [])
         final_message = messages[-1] if messages and isinstance(messages[-1], AIMessage) else None
@@ -215,6 +238,18 @@ class LangGraphAdapter(AgentAdapter):
         backend_timeout = getattr(self.tool_client.client, "timeout_seconds", None)
         if backend_timeout is not None:
             parameters["backend_timeout_seconds"] = backend_timeout
+        known = not state.get("usage_unknown")
+        input_tokens = (
+            (state.get("input_tokens") or (previous_run.input_tokens if previous_run else None))
+            if known
+            else None
+        )
+        output_tokens = (
+            (state.get("output_tokens") or (previous_run.output_tokens if previous_run else None))
+            if known
+            else None
+        )
+        parameters["catalog_version"] = catalog_version()
         run = ExperimentRun(
             **context.model_dump(),
             task_id=self.metadata.task_id,
@@ -226,9 +261,10 @@ class LangGraphAdapter(AgentAdapter):
             adapter_version=self.metadata.adapter_version,
             model=self.model_config.model,
             endpoint_id=self.metadata.endpoint_id,
-            prompt_sha256=sha256(
-                (self.system_prompt or DEFAULT_SYSTEM_PROMPT).encode()
-            ).hexdigest(),
+            # Continuações mantêm o hash da tarefa original.
+            prompt_sha256=previous_run.prompt_sha256
+            if previous_run
+            else prompt_sha256(self.system_prompt or DEFAULT_SYSTEM_PROMPT, task, openai_tools()),
             parameters=parameters,
             started_at=(
                 previous_run.started_at
@@ -239,10 +275,14 @@ class LangGraphAdapter(AgentAdapter):
             ),
             latency_ms=latency_ms,
             tool_calls=list(records.values()),
-            input_tokens=state.get("input_tokens")
-            or (previous_run.input_tokens if previous_run else None),
-            output_tokens=state.get("output_tokens")
-            or (previous_run.output_tokens if previous_run else None),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=calculate_cost_usd(
+                self.model_config.model,
+                self.model_config.base_url,
+                input_tokens,
+                output_tokens,
+            ),
             agent_declared_success=status == "completed" and bool(response.strip()),
             persisted_artifact_ids=[],
             verified_success=None,

@@ -11,9 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def validate() -> list[str]:
     errors = []
-    for path in ROOT.rglob("*.md"):
-        if any(part in {".venv", ".git", ".pytest_cache", "node_modules"} for part in path.parts):
-            continue
+    ignored = {".venv", ".git", ".pytest_cache", "node_modules", ".next"}
+    markdown = []
+    for directory, subdirs, files in ROOT.walk():
+        subdirs[:] = [name for name in subdirs if name not in ignored]
+        markdown.extend(directory / name for name in files if name.endswith(".md"))
+    for path in markdown:
         content = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", content):
             target = target.split("#", 1)[0]
@@ -29,7 +32,7 @@ def validate() -> list[str]:
     ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
     if not {"pull_request", "push"} <= ci["on"].keys():
         errors.append("CI precisa cobrir pull_request e push.")
-    if set(ci["jobs"]) != {"quality", "integration"}:
+    if set(ci["jobs"]) != {"quality", "integration", "portal"}:
         errors.append("Nomes obrigatórios dos checks mudaram.")
     compose = yaml.safe_load((ROOT / "infra/compose.yml").read_text(encoding="utf-8"))
     if compose["services"]["db"].get("ports"):

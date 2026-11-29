@@ -1,16 +1,39 @@
 # Backend compartilhado
 
-FastAPI com SQLAlchemy; três leituras implementadas, três contratos com HTTP 501. [Aplicação](app.py), [persistência](storage.py), [catálogo](../../contracts/README.md).
+[Referência vigente das APIs](../../docs/02-arquitetura/backend-api-atual.md) · [Estado atual e migrações](../../docs/04-operacoes/backend-estado-atual.md).
 
-```sh
+As seis tools estão implementadas com FastAPI, Pydantic e SQLAlchemy. Leituras
+preservam processo/corpus e fontes; escritas validam evidências e requisitos,
+usam transação/idempotência e devolvem recibos confirmados.
+
+[PRD](../../docs/02-arquitetura/backend-prd.md) ·
+[TDD](../../docs/02-arquitetura/backend-tdd.md) ·
+[Contratos](../../contracts/README.md) ·
+[Executar localmente](../../docs/04-operacoes/chat.md)
+
+A lógica está em tools.py, a fronteira RAG em corpus.py e a execução/memória em
+execution.py. app.py fornece transporte HTTP. A ingestão e a qualidade da
+recuperação continuam com Documentos/RAG; busca atual é literal, não vetorial.
+
+O banco distingue o `run` da chamada lógica identificada por `tool_call_id`:
+essa chamada vincula ferramenta e argumentos antes do efeito. Uma chamada pode
+ter várias requisições físicas registradas com suas fases; resposta preparada
+não comprova entrega ao cliente. Escritas geram artefatos identificados também
+por chave de idempotência. `tool_calls` preserva o histórico de etapas legado;
+`physical_tool_attempts` e `physical_tool_phases` descrevem requisições físicas.
+Alterações nas tabelas de `schema.py` exigem revisão Alembic.
+
+Migrações Alembic precedem o uso do banco. Tools exigem worker autenticado e
+reserva ativa; operador consulta conversas e artefatos. O participante do chat
+não precisa de login no piloto local, mas seu marcador não é autorização.
+
+```powershell
+uv sync --locked
 uv run --locked python -m scripts.dev demo
-uv run --locked python -m scripts.dev serve
+uv run --locked python -m scripts.dev test-backend
+uv run --locked python -m scripts.dev test-integration
+uv run --locked python -m scripts.dev check
 ```
 
-No navegador: http://127.0.0.1:8000/docs. Teste: `uv run --locked python -m scripts.dev test-backend` e `test-integration`.
-
-DATABASE_URL seleciona PostgreSQL ou SQLite. Sem variável, usa data/demo.db. Schema criado inicialmente no startup/seed, sem migrações automáticas. Consultas exigem run_id, processo e versões. Busca tem filtro antes do limite e curingas escapados.
-
-`POST /experiments` salva `ExperimentRun` idempotente; `GET /experiments/{run_id}` relê o estado atual; `PUT /experiments/{run_id}` exige revisão sequencial em `parameters.revision` e preserva histórico; `GET /experiments/{run_id}/revisions` lê as versões. O schema aditivo está em [migration 001](migrations/001_experiment_runs.sql), com [rollback](migrations/001_experiment_runs.down.sql), e é criado pelo `initialize()` em bancos locais.
-
-API local sem autenticação, somente para dados sintéticos em loopback/rede interna. Esse registro é telemetria experimental, não escrita de pendência/minuta no SEI; autorização e ferramentas de negócio continuam pendentes. [Guia da equipe](../../docs/03-equipes/backend.md).
+SQLite é prévia. PostgreSQL é necessário para comprovar concorrência operacional.
+O simulador não é um agente real; integrações dependem das equipes.

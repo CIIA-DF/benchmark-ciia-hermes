@@ -7,10 +7,12 @@ from typing import Any, Literal, Protocol
 
 import httpx
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
+from agents.protocol import MAX_MODEL_CALLS, SYSTEM_PROMPT
+from contracts.catalog import openai_tools
 from contracts.models import ToolContext
 
 ExecutionLevel = Literal["assisted", "chained", "resumable"]
@@ -23,7 +25,7 @@ OVER_BUDGET_REPLY = "Limite de chamadas a ferramentas atingido; esta chamada nã
 class ExecutionLimits:
     """Limites por execução completa, incluindo continuações checkpointed."""
 
-    max_model_calls: int = 10
+    max_model_calls: int = MAX_MODEL_CALLS
     max_tool_calls: int = 8
     timeout_seconds: float = 120
 
@@ -37,13 +39,7 @@ DEFAULT_LIMITS: dict[ExecutionLevel, ExecutionLimits] = {
     "chained": ExecutionLimits(),
     "resumable": ExecutionLimits(),
 }
-DEFAULT_SYSTEM_PROMPT = (
-    "Você é um agente experimental para tarefas administrativas de consulta "
-    "ao SEI. Você pode consultar o processo, buscar e ler documentos. Não "
-    "declare que registrou pendências ou salvou minutas: essas ações não "
-    "estão disponíveis. Não trate busca vazia como prova de ausência no "
-    "processo original. Respeite os limites e informe quando não concluir."
-)
+DEFAULT_SYSTEM_PROMPT = SYSTEM_PROMPT
 
 
 class ToolClientLike(Protocol):
@@ -68,63 +64,41 @@ class GraphState(MessagesState):
     deadline_at: float
     input_tokens: int
     output_tokens: int
+    usage_unknown: int
     tool_call_records: list[dict]
     started_at: str
     elapsed_ms: float
     status: Literal["running", "completed", "budget_exhausted", "deadline_exceeded"]
 
 
-def _context_payload(context: ToolContext) -> dict:
-    return context.model_dump(mode="json")
+def make_backend_tools(client: ToolClientLike) -> list[BaseTool]:
+    """As seis ferramentas do catálogo comum; o contexto é injetado pelo cliente."""
 
+    def build(definition: dict) -> BaseTool:
+        name = definition["name"]
 
-def make_backend_tools(client: ToolClientLike, context: ToolContext) -> list[BaseTool]:
-    """Expõe somente as ferramentas de consulta implementadas no backend."""
-
-    base = _context_payload(context)
-
-    def call_backend(name: str, arguments: dict) -> dict:
-        """Devolve falhas HTTP ao modelo, como o Hermes, em vez de abortar o grafo."""
-
-        try:
-            return client.call(name, arguments)
-        except httpx.HTTPStatusError as exc:
+        def call_backend(**arguments) -> dict:
+            # O modelo não escolhe processo, corpus ou run.
+            arguments = {k: v for k, v in arguments.items() if k not in ToolContext.model_fields}
             try:
-                body = exc.response.json()
-                error = {"code": body["code"], "message": body["message"]}
-            except (ValueError, KeyError, TypeError):
-                error = {
-                    "code": f"http_{exc.response.status_code}",
-                    "message": "A chamada da ferramenta falhou.",
+                return client.call(name, arguments)
+            except httpx.TransportError:
+                # Recusas definitivas (HTTPStatusError) encerram a execução, como no Hermes.
+                return {
+                    "error": {
+                        "code": "backend_unavailable",
+                        "message": "Falha de comunicação com o backend.",
+                    }
                 }
-            return {"error": error}
-        except httpx.HTTPError:
-            return {
-                "error": {
-                    "code": "backend_unavailable",
-                    "message": "Falha de comunicação com o backend.",
-                }
-            }
 
-    @tool
-    def consultar_processo() -> dict:
-        """Consulta os metadados do processo selecionado."""
+        return StructuredTool(
+            name=name,
+            description=definition["description"],
+            args_schema=definition["parameters"],
+            func=call_backend,
+        )
 
-        return call_backend("consultar_processo", dict(base))
-
-    @tool
-    def buscar_documentos(query: str, limit: int = 5) -> dict:
-        """Busca trechos literais nos documentos do processo."""
-
-        return call_backend("buscar_documentos", {**base, "query": query, "limit": limit})
-
-    @tool
-    def ler_documento(document_id: str) -> dict:
-        """Lê as páginas completas de um documento."""
-
-        return call_backend("ler_documento", {**base, "document_id": document_id})
-
-    return [consultar_processo, buscar_documentos, ler_documento]
+    return [build(item["function"]) for item in openai_tools()]
 
 
 def _reply_to_calls(calls: list, content: str) -> list[ToolMessage]:
@@ -148,7 +122,12 @@ def route_after_model(
     if not last_message.tool_calls:
         invalid = last_message.invalid_tool_calls and state["status"] == "running"
         return "invalid_calls" if invalid else END
-    if time() >= state["deadline_at"] or state["tool_calls"] >= state["max_tool_calls"]:
+    # A última chamada permitida ao modelo precisa responder, não pedir ferramenta.
+    if (
+        time() >= state["deadline_at"]
+        or state["tool_calls"] >= state["max_tool_calls"]
+        or state["llm_calls"] >= state["max_model_calls"]
+    ):
         return "budget_end"
     return "tools"
 
@@ -170,8 +149,9 @@ def build_graph(
     if level == "resumable" and checkpointer is None:
         raise ValueError("O nível resumable exige um checkpointer persistente.")
 
-    tools = make_backend_tools(client, context)
-    model_with_tools = model.bind_tools(tools)
+    tools = make_backend_tools(client)
+    # O modelo recebe o catálogo comum sem conversão, byte a byte como no Hermes.
+    model_with_tools = model.bind_tools(openai_tools())
     tool_executor = ToolNode(tools)
 
     def call_model(state: GraphState) -> dict:
@@ -199,6 +179,7 @@ def build_graph(
             "llm_calls": state["llm_calls"] + 1,
             "input_tokens": state["input_tokens"] + usage.get("input_tokens", 0),
             "output_tokens": state["output_tokens"] + usage.get("output_tokens", 0),
+            "usage_unknown": state["usage_unknown"] + (not response.usage_metadata),
             "elapsed_ms": state["elapsed_ms"] + (perf_counter() - node_started) * 1000,
             "status": (
                 "deadline_exceeded"
@@ -238,14 +219,13 @@ def build_graph(
     def budget_end(state: GraphState) -> dict:
         last_message = state["messages"][-1]
         calls = last_message.tool_calls if isinstance(last_message, AIMessage) else []
-        reason = (
-            "Limite de tempo atingido; as ferramentas solicitadas não foram executadas."
-            if time() >= state["deadline_at"]
-            else (
-                "Limite de chamadas a ferramentas atingido; as ferramentas solicitadas "
-                "não foram executadas."
-            )
-        )
+        if time() >= state["deadline_at"]:
+            limit = "tempo"
+        elif state["llm_calls"] >= state["max_model_calls"]:
+            limit = "chamadas ao modelo"
+        else:
+            limit = "chamadas a ferramentas"
+        reason = f"Limite de {limit} atingido; as ferramentas solicitadas não foram executadas."
         return {
             "messages": [*_reply_to_calls(calls, reason), AIMessage(content=reason)],
             "status": "deadline_exceeded" if time() >= state["deadline_at"] else "budget_exhausted",
@@ -291,6 +271,7 @@ def initial_state(
         "deadline_at": time() + selected_limits.timeout_seconds,
         "input_tokens": 0,
         "output_tokens": 0,
+        "usage_unknown": 0,
         "tool_call_records": [],
         "started_at": datetime.now(UTC).isoformat(),
         "elapsed_ms": 0,

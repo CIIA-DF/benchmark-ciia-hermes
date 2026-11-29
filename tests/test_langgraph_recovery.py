@@ -4,6 +4,7 @@ import time
 from contextlib import suppress
 
 import httpx
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 
@@ -26,11 +27,14 @@ class FailingModel(FakeModel):
 
 class MissingDocumentClient:
     def call(self, name, arguments):
+        return {"error": {"code": "not_found", "message": "Documento ausente."}}
+
+
+class RefusedClient:
+    def call(self, name, arguments):
         request = httpx.Request("POST", "http://backend.invalid")
-        response = httpx.Response(
-            404, request=request, json={"code": "not_found", "message": "Documento ausente."}
-        )
-        raise httpx.HTTPStatusError("404", request=request, response=response)
+        response = httpx.Response(409, request=request)
+        raise httpx.HTTPStatusError("409", request=request, response=response)
 
 
 def read_call(call_id="call-1"):
@@ -39,7 +43,7 @@ def read_call(call_id="call-1"):
     return message
 
 
-def test_tool_http_error_returns_to_model_and_is_recorded():
+def test_recoverable_tool_error_returns_to_model_and_is_recorded():
     model = FakeModel([read_call(), AIMessage(content="Não localizado.")])
     adapter = build_adapter(model, FakeSink())
     adapter.tool_client.client = MissingDocumentClient()
@@ -50,6 +54,33 @@ def test_tool_http_error_returns_to_model_and_is_recorded():
     assert result.experiment_run.parameters["status"] == "completed"
     assert result.experiment_run.tool_calls[0].status == "error"
     assert "not_found" in model.invocations[-1][-1].content
+
+
+def test_definitive_refusal_ends_the_run():
+    adapter = build_adapter(FakeModel([read_call()]), FakeSink())
+    adapter.tool_client.client = RefusedClient()
+
+    run = adapter.run("Ler.", context())
+
+    assert run.parameters["status"] == "error"
+    assert run.parameters["failure_category"] == "HTTPStatusError"
+
+
+def test_worker_mode_raises_instead_of_recording_failure():
+    sink = FakeSink()
+    adapter = build_adapter(FailingModel([RuntimeError("queda")]), sink)
+    adapter.raise_on_failure = True
+
+    with pytest.raises(RuntimeError, match="queda"):
+        adapter.run("Ler.", context())
+    assert not sink.runs
+
+
+def test_unreported_usage_makes_tokens_unknown():
+    model = FakeModel([tool_call("consultar_processo", {}, "c1"), AIMessage(content="ok")])
+    run = build_adapter(model, FakeSink()).run("Consultar.", context())
+
+    assert (run.input_tokens, run.output_tokens, run.cost_usd) == (None, None, None)
 
 
 def test_failed_run_keeps_tokens_and_tool_calls():

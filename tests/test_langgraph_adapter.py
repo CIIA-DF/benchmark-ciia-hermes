@@ -5,6 +5,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from agents.interface import ModelConfig
 from agents.langgraph.adapter import LangGraphAdapter, RunMetadata
+from contracts.catalog import catalog_version
 from contracts.models import ToolContext
 
 
@@ -110,6 +111,7 @@ def test_adapter_returns_response_and_experiment_record():
     assert result.experiment_run.parameters["revision"] == 1
     assert result.experiment_run.input_tokens == 8
     assert result.experiment_run.output_tokens == 3
+    assert result.experiment_run.parameters["catalog_version"] == catalog_version()
     assert len(result.experiment_run.tool_calls) == 1
     assert result.experiment_run.tool_calls[0].tool == "consultar_processo"
     assert result.experiment_run.tool_calls[0].status == "ok"

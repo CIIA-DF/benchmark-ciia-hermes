@@ -4,6 +4,15 @@ import uvicorn
 
 
 def main():
+    from services.backend.migrate import migrate
+    from services.backend.storage import make_engine
+
+    engine = make_engine()
+    try:
+        migrate(engine, "head")
+    finally:
+        engine.dispose()
+
     if os.getenv("SEED_SYNTHETIC") == "1":
         from scripts.demo import seed
 

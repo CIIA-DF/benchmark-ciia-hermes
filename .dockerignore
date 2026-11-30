@@ -12,3 +12,4 @@ results
 **/.next
 **/.env.local
 .notebook
+pipelines/RAG-main

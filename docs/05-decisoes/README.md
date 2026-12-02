@@ -4,6 +4,7 @@
 | --- | --- | --- | --- |
 | [001](001-base-inicial.md) | Base inicial do benchmark e contratos v0.1 | Coordenação | Aprovada |
 | [002](002-atualizacao-manual-equipes.md) | Atualização manual das branches de equipe | Coordenação | Aprovada |
+| [003](003-provedor-inferencia-openrouter.md) | Provedor de inferência OpenRouter e benchmark em duas camadas | Metodologia | Aprovada |
 
 > [!NOTE]
 > **Resolução de Numeração para PRs em Andamento**:

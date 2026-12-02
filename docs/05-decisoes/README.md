@@ -4,6 +4,7 @@
 | --- | --- | --- | --- |
 | [001](001-base-inicial.md) | Base inicial do benchmark e contratos v0.1 | Coordenação | Aprovada |
 | [002](002-atualizacao-manual-equipes.md) | Atualização manual das branches de equipe | Coordenação | Aprovada |
+| [003](003-provedor-inferencia-openrouter.md) | Provedor de inferência OpenRouter e benchmark em duas camadas | Metodologia | Aprovada |
 
 > [!NOTE]
 > **Resolução de Numeração para PRs em Andamento**:
@@ -15,7 +16,7 @@ Novas decisões devem registrar contexto, escolha, consequências, responsáveis
 
 ## Backend e chat
 
-Renumeração aplicada em 21/11/2026 na `team/backend`, conforme a nota acima: a 003 fica reservada à ADR de provedor de inferência e benchmark em duas camadas (hoje em `team/evaluation`); as decisões do backend passam a começar em 004. Relatórios de validação anteriores citavam os números antigos; os links foram atualizados e o conteúdo das decisões não mudou.
+Renumeração aplicada em 21/11/2026 na `team/backend`, conforme a nota acima: a 003 fica reservada à ADR de provedor de inferência e benchmark em duas camadas (na `main` desde o PR #14); as decisões do backend passam a começar em 004. Relatórios de validação anteriores citavam os números antigos; os links foram atualizados e o conteúdo das decisões não mudou.
 
 | ADR | Número anterior | Título | Situação |
 | --- | --- | --- | --- |

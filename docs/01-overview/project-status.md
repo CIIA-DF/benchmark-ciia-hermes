@@ -59,7 +59,8 @@ Avisos preservados: depreciação Starlette/HTTPX nos testes e aviso de imagem
 no portal de documentação preexistente. O simulador não chama LLM e não
 produz resultados comparativos de agentes reais.
 
-Pendências externas: adaptadores reais de Hermes/LangGraph; corpus e
+Pendências externas: homologação com LLM real do adaptador Hermes (na `main`
+desde o PR #13) e do LangGraph (ainda fora da `main`); corpus e
 checklists homologados; recuperação semântica pela equipe de Documentos;
 identidade individual para uso remoto; revisão das equipes e implantação
 pela Infra. Build completo das imagens da aplicação e implantação na VPS
@@ -138,4 +139,4 @@ PDF/OCR, recuperação semântica, requisitos institucionais validados, autentic
 | Até 27/11 | Rascunho completo do artigo | Proposto nos PDFs; confirmar |
 | Até 10/12 | Revisão final, reprodução e entrega | Prazo final planejado |
 
-Veja [backlog](backlog.md), [decisão inicial](../05-decisoes/001-base-inicial.md) e [decisão vigente do fluxo Git](../05-decisoes/002-atualizacao-manual-equipes.md).
+Veja [backlog](backlog.md), [decisão inicial](../05-decisoes/001-base-inicial.md), [decisão vigente do fluxo Git](../05-decisoes/002-atualizacao-manual-equipes.md) e [decisão de inferência e duas camadas](../05-decisoes/003-provedor-inferencia-openrouter.md).

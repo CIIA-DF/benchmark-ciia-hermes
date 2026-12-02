@@ -28,5 +28,6 @@ Renumeração aplicada em 21/11/2026 na `team/backend`, conforme a nota acima: a
 | [009](009-tentativas-fisicas-tools.md) | 008 | Tentativas físicas e fases das tools; preserva o ledger legado | Implementada localmente; revisão conjunta pendente |
 | [010](010-documentacao-interfaces.md) | 009 | Consolidação documental das interfaces | Implementada localmente; aprovação conjunta pendente |
 | [011](011-registro-experimental-revisoes.md) | — | Registro experimental com revisões, portado do LangGraph (João Enomoto, `856ff06`) | Implementada localmente; revisão do LangGraph e da Metodologia pendente |
+| [012](012-importacao-rag-busca-literal.md) | — | Importação da saída do parser RAG e busca literal nesta coleta | Proposta; revisão de Documentos pendente |
 
 [PRD](../02-arquitetura/backend-prd.md) · [TDD](../02-arquitetura/backend-tdd.md).

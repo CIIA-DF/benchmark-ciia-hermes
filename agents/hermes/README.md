@@ -9,7 +9,7 @@ Erros das tools seguem a separação da arquitetura do Backend:
 - **Definitivos (`ToolCallError`, HTTP 401/403, `version_mismatch`, `budget_exceeded`, `run_expired`):** encerram imediatamente a execução sem retornar à LLM.
 - **Não observados pelo servidor (P10 — `ConnectError`, `ConnectTimeout`, `PoolTimeout`):** contabilizados em `ExperimentRun.parameters["unobserved_tool_calls"]` e mantidos fora de `ExperimentRun.tool_calls`.
 
-A LLM aceita `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY`; `OPENROUTER_API_KEY` é fallback para a chave. Headers OpenRouter opcionais: `OPENROUTER_HTTP_REFERER` e `OPENROUTER_TITLE` (enviados como `HTTP-Referer` e `X-OpenRouter-Title`). `BACKEND_URL` direciona as ferramentas; o padrão é `http://127.0.0.1:8000`. O smoke `uv run --locked python -m agents.smoke --adapter hermes` continua verificando somente HTTP; não integra a LLM.
+A LLM aceita `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY`; `OPENROUTER_API_KEY` é fallback para a chave. Headers OpenRouter opcionais: `OPENROUTER_HTTP_REFERER` e `OPENROUTER_TITLE` (enviados como `HTTP-Referer` e `X-OpenRouter-Title`). Na v0.2 as ferramentas são autenticadas (token de worker, contexto e reserva de run): o cliente de tools é sempre injetado pela `RunBridge`/worker e `BACKEND_URL` não é usado pelo adaptador. Sem cliente injetado, `HermesAdapter.run()` levanta `MissingToolClientError` (subclasse de `RuntimeError`) com a orientação de usar o worker. O smoke `uv run --locked python -m agents.smoke --adapter hermes` continua verificando somente HTTP; não integra a LLM.
 
 ## Integração com Worker (`RunBridge`) e Execução via CLI
 
@@ -18,7 +18,9 @@ Fábrica sem argumentos para o worker (`agents.worker`):
 uv run --locked python -m agents.worker --executor hermes --adapter agents.hermes.adapter:adapter
 ```
 
-Execução direta via CLI (`agents.hermes.run`):
+O worker é o caminho de execução suportado: ele reserva o run, injeta o cliente de tools autenticado e grava o `ExperimentRun` no backend.
+
+CLI (`agents.hermes.run`): a CLI cria `HermesAdapter()` sem cliente de tools e, na v0.2, termina com código de saída 2 e uma mensagem orientando a usar o worker (acima). Os parâmetros abaixo valem para a seleção de tarefas; a execução ponta a ponta exige o worker.
 ```sh
 uv run --locked python -m agents.hermes.run --task-id DEV-001 --split development --repetition 1 --save
 uv run --locked python -m agents.hermes.run --all --split development --save

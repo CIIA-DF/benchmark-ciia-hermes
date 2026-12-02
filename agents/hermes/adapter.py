@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from agents.hermes.tools import TOOLS, catalog_version, hermes_tool_schemas, inject_tool_context
-from agents.interface import AgentAdapter, ModelConfig, ToolClient
+from agents.interface import AgentAdapter, ModelConfig
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
 
 SYSTEM_PROMPT = (
@@ -76,6 +76,19 @@ class HermesRunResult:
     experiment_run: ExperimentRun
 
 
+MISSING_TOOL_CLIENT_MESSAGE = (
+    "HermesAdapter exige um cliente de tools injetado: na v0.2 as tools são autenticadas "
+    "(token de worker, contexto e reserva de run), então o adaptador não cria ToolClient "
+    "sozinho. Execute pelo worker: "
+    "uv run --locked python -m agents.worker --executor hermes "
+    "--adapter agents.hermes.adapter:adapter"
+)
+
+
+class MissingToolClientError(RuntimeError):
+    """O adaptador foi usado sem o cliente de tools que o worker injeta na v0.2."""
+
+
 class HermesAdapter(AgentAdapter):
     def __init__(
         self,
@@ -124,6 +137,9 @@ class HermesAdapter(AgentAdapter):
         repetition: int = 1,
     ) -> ExperimentRun:
         self.final_response = ""
+        tool_client = self.tool_client
+        if tool_client is None:
+            raise MissingToolClientError(MISSING_TOOL_CLIENT_MESSAGE)
         config = _model_config_from_environment()
         started_at = datetime.now(UTC)
         started = time.perf_counter()
@@ -132,8 +148,6 @@ class HermesAdapter(AgentAdapter):
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": task},
         ]
-        backend_url = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
-        tool_client = self.tool_client if self.tool_client is not None else ToolClient(backend_url)
         tool_calls: list[ToolCallRecord] = []
         local_unobserved_calls = 0
         persisted_artifact_ids: list[str] = []
@@ -420,27 +434,24 @@ def create_adapter(
 
 def adapter(*, use_sink: bool = False) -> Any:
     """Fábrica sem argumentos compatível com `python -m agents.worker --executor hermes`."""
-    try:
-        compat = importlib.import_module("agents.compat")
-        run_bridge_cls = getattr(compat, "RunBridge", None)
-        if callable(run_bridge_cls):
-            if use_sink:
-                return run_bridge_cls(
-                    lambda tools, sink, execution: create_adapter(
-                        tool_client=tools,
-                        sink=sink,
-                        execution=execution,
-                    )
-                )
-            return run_bridge_cls(
-                lambda tools, execution: create_adapter(
-                    tool_client=tools,
-                    execution=execution,
-                )
+    compat = importlib.import_module("agents.compat")
+    run_bridge_cls = getattr(compat, "RunBridge", None)
+    if not callable(run_bridge_cls):
+        raise ImportError("agents.compat não expõe RunBridge; o Hermes exige o backend v0.2.")
+    if use_sink:
+        return run_bridge_cls(
+            lambda tools, sink, execution: create_adapter(
+                tool_client=tools,
+                sink=sink,
+                execution=execution,
             )
-    except ImportError:
-        pass
-    return HermesAdapter()
+        )
+    return run_bridge_cls(
+        lambda tools, execution: create_adapter(
+            tool_client=tools,
+            execution=execution,
+        )
+    )
 
 
 def _resolve_execution_metadata(

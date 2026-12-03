@@ -44,13 +44,13 @@ Pastas: agents/hermes/; agents/interface.py é compartilhado e exige revisão da
 
 Documentação oficial do Hermes confirmado, tool calling, HTTP, timeouts, estado, encerramento e instrumentação.
 
-Primeiro siga [instalação](../00-comece-aqui/01-inicio-rapido.md) e execute a demo para popular a base sintética. Na v0.2 as ferramentas são autenticadas: o cliente de tools é injetado pela `RunBridge`, então a execução é pelo worker, com a API local ativa e `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY` configurados no terminal do agente:
+Primeiro siga [instalação](../00-comece-aqui/01-inicio-rapido.md) e execute a demo para popular a base sintética. Em outro terminal, inicie a API com `uv run --locked python -m scripts.dev serve`. Com a API local ativa em `http://127.0.0.1:8000`, configure `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY` no terminal do agente e execute uma tarefa de avaliação:
 
 ```sh
-uv run --locked python -m agents.worker --executor hermes --adapter agents.hermes.adapter:adapter
+uv run --locked python -m agents.hermes.run --task-id DEV-001 --split development --repetition 1 --save
 ```
 
-O worker reserva o run, injeta o cliente de tools e grava o `ExperimentRun` no backend. A CLI `agents.hermes.run` seleciona tarefas de `evaluation/tasks.json`, mas cria `HermesAdapter()` sem cliente de tools: na v0.2 ela encerra com código 2 e uma mensagem orientando o worker. A chamada à LLM usa o endpoint e as credenciais configurados no ambiente; o smoke `uv run --locked python -m agents.smoke --adapter hermes` continua testando apenas a interface HTTP, sem executar o agente real.
+O comando lê a tarefa de `evaluation/tasks.json`, chama `HermesAdapter` com o contexto dessa tarefa e imprime a resposta final, um resumo estruturado da execução e o `ExperimentRun` em JSON. Com `--save`, salva o resultado em `evaluation/results/{run_id}.json`. O adapter usa `http://127.0.0.1:8000` para as ferramentas (ou o cliente injetado via `RunBridge`). A chamada à LLM usa o endpoint e as credenciais configurados no ambiente; o smoke `uv run --locked python -m agents.smoke --adapter hermes` continua testando apenas a interface HTTP, sem executar o agente real.
 
 ## Primeiras tarefas
 

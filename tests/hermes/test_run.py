@@ -2,8 +2,6 @@ import json
 import sys
 from uuid import uuid4
 
-import pytest
-
 from agents.hermes import run as hermes_run
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
 
@@ -270,17 +268,3 @@ def test_main_runs_multiple_tasks_with_task_ids_and_all(monkeypatch, tmp_path, c
     assert executed_ids == ["DEV-A", "DEV-B"]
     results_files = list((tmp_path / "evaluation" / "results").glob("*.json"))
     assert len(results_files) == 2
-
-
-def test_main_without_tool_client_exits_with_worker_guidance(monkeypatch, capsys):
-    # A CLI cria HermesAdapter() sem cliente de tools: na v0.2 isso deve orientar o worker.
-    monkeypatch.setattr(sys, "argv", ["run.py", "--task-id", "DEV-001"])
-
-    with pytest.raises(SystemExit) as exit_info:
-        hermes_run.main()
-
-    captured = capsys.readouterr()
-    assert exit_info.value.code == 2
-    assert "agents.worker --executor hermes" in captured.err
-    assert "Traceback" not in captured.err
-    assert captured.out == ""

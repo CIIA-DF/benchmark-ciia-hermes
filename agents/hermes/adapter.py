@@ -2,7 +2,6 @@
 
 import hashlib
 import importlib
-import ipaddress
 import json
 import os
 import re
@@ -12,46 +11,28 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 import httpx
 
 from agents.hermes.tools import TOOLS, catalog_version, hermes_tool_schemas, inject_tool_context
-from agents.interface import AgentAdapter, ModelConfig
+from agents.interface import AgentAdapter, ModelConfig, ToolClient
+from agents.protocol import (
+    MAX_TOOL_ROUNDS,
+    SEED,
+    SYSTEM_PROMPT,
+    TEMPERATURE,
+    VERSION,
+    prompt_sha256,
+)
+from agents.protocol import calculate_cost_usd as _calculate_cost_usd
+from agents.protocol import endpoint_id as _endpoint_id
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
 
-SYSTEM_PROMPT = (
-    "Responda às tarefas sobre processos SEI usando as ferramentas disponíveis. "
-    "Antes de apresentar qualquer fato, data ou avaliação de conformidade sobre o processo, "
-    "leia o documento relevante na íntegra com ler_documento; resultados de busca servem "
-    "apenas para localizar documentos e não bastam como evidência. "
-    "Fundamente toda afirmação factual extraída de um documento com seu ID exato e o número "
-    "da página física retornado pela leitura, por exemplo: [DOC-DEMO-001, página 2]. "
-    "Não invente fatos, datas ou conformidades. Se não leu o documento ou não encontrou "
-    "nele evidência suficiente, não apresente a afirmação como fato e explicite a limitação. "
-    "Se buscar_documentos retornar uma lista items vazia, informe que nenhum trecho "
-    "correspondente foi localizado na base consultada e que isso não prova que o documento "
-    "não exista no processo SEI original; não conclua pela ausência no SEI original."
-)
-MAX_TOOL_ROUNDS = 10
-PROJECT_VERSION = "0.1.0"
-MODEL_TEMPERATURE = 0.0
-MODEL_SEED = 42
+PROJECT_VERSION = VERSION
+MODEL_TEMPERATURE = TEMPERATURE
+MODEL_SEED = SEED
 _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 TASKS_PATH = Path(__file__).resolve().parents[2] / "evaluation" / "tasks.json"
-
-# Preços por 1 milhão de tokens (prompt_usd, completion_usd) conforme ADR 003.
-TOKEN_PRICES_PER_MILLION: dict[str, tuple[float, float]] = {
-    "gpt-4o-mini": (0.15, 0.60),
-    "openai/gpt-4o-mini": (0.15, 0.60),
-    "meta-llama/llama-3.1-70b-instruct": (0.35, 0.40),
-    "meta-llama/llama-3.3-70b-instruct": (0.35, 0.40),
-    "meta-llama/llama-3.3-70b-instruct:free": (0.0, 0.0),
-    "deepseek/deepseek-chat": (0.14, 0.28),
-    "qwen/qwen-2.5-72b-instruct": (0.35, 0.40),
-    "anthropic/claude-sonnet-4.5": (3.00, 15.00),
-    "anthropic/claude-sonnet-4.6": (3.00, 15.00),
-}
 
 # Códigos de erro definitivos do backend que encerram a execução (não corrigíveis pelo LLM).
 _DEFINITIVE_ERROR_CODES: frozenset[str] = frozenset(
@@ -74,19 +55,6 @@ class HermesRunResult:
 
     response: str
     experiment_run: ExperimentRun
-
-
-MISSING_TOOL_CLIENT_MESSAGE = (
-    "HermesAdapter exige um cliente de tools injetado: na v0.2 as tools são autenticadas "
-    "(token de worker, contexto e reserva de run), então o adaptador não cria ToolClient "
-    "sozinho. Execute pelo worker: "
-    "uv run --locked python -m agents.worker --executor hermes "
-    "--adapter agents.hermes.adapter:adapter"
-)
-
-
-class MissingToolClientError(RuntimeError):
-    """O adaptador foi usado sem o cliente de tools que o worker injeta na v0.2."""
 
 
 class HermesAdapter(AgentAdapter):
@@ -137,9 +105,6 @@ class HermesAdapter(AgentAdapter):
         repetition: int = 1,
     ) -> ExperimentRun:
         self.final_response = ""
-        tool_client = self.tool_client
-        if tool_client is None:
-            raise MissingToolClientError(MISSING_TOOL_CLIENT_MESSAGE)
         config = _model_config_from_environment()
         started_at = datetime.now(UTC)
         started = time.perf_counter()
@@ -148,6 +113,17 @@ class HermesAdapter(AgentAdapter):
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": task},
         ]
+        backend_url = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+        tool_client = (
+            self.tool_client
+            if self.tool_client is not None
+            else ToolClient(
+                backend_url,
+                os.getenv("BACKEND_WORKER_TOKEN", ""),
+                context.model_dump(mode="json"),
+                os.getenv("BACKEND_RUN_TOKEN", ""),
+            )
+        )
         tool_calls: list[ToolCallRecord] = []
         local_unobserved_calls = 0
         persisted_artifact_ids: list[str] = []
@@ -338,13 +314,7 @@ class HermesAdapter(AgentAdapter):
                 raise RuntimeError("Loop ReAct do Hermes terminou sem resposta final.")
 
         self.final_response = final_content
-        prompt_hash = hashlib.sha256(
-            json.dumps(
-                {"system": self.system_prompt, "task": task, "tools": active_tools},
-                ensure_ascii=False,
-                sort_keys=True,
-            ).encode("utf-8")
-        ).hexdigest()
+        prompt_hash = prompt_sha256(self.system_prompt, task, active_tools)
         resolved_task_id, resolved_split, resolved_repetition = _resolve_execution_metadata(
             self.execution,
             task,
@@ -353,7 +323,7 @@ class HermesAdapter(AgentAdapter):
             split,
             repetition,
         )
-        endpoint_id = f"endpoint-{hashlib.sha256(config.base_url.encode()).hexdigest()[:16]}"
+        endpoint_id = _endpoint_id(config.base_url)
 
         client_calls = getattr(tool_client, "calls", None)
         if isinstance(client_calls, list) and client_calls:
@@ -434,24 +404,27 @@ def create_adapter(
 
 def adapter(*, use_sink: bool = False) -> Any:
     """Fábrica sem argumentos compatível com `python -m agents.worker --executor hermes`."""
-    compat = importlib.import_module("agents.compat")
-    run_bridge_cls = getattr(compat, "RunBridge", None)
-    if not callable(run_bridge_cls):
-        raise ImportError("agents.compat não expõe RunBridge; o Hermes exige o backend v0.2.")
-    if use_sink:
-        return run_bridge_cls(
-            lambda tools, sink, execution: create_adapter(
-                tool_client=tools,
-                sink=sink,
-                execution=execution,
+    try:
+        compat = importlib.import_module("agents.compat")
+        run_bridge_cls = getattr(compat, "RunBridge", None)
+        if callable(run_bridge_cls):
+            if use_sink:
+                return run_bridge_cls(
+                    lambda tools, sink, execution: create_adapter(
+                        tool_client=tools,
+                        sink=sink,
+                        execution=execution,
+                    )
+                )
+            return run_bridge_cls(
+                lambda tools, execution: create_adapter(
+                    tool_client=tools,
+                    execution=execution,
+                )
             )
-        )
-    return run_bridge_cls(
-        lambda tools, execution: create_adapter(
-            tool_client=tools,
-            execution=execution,
-        )
-    )
+    except ImportError:
+        pass
+    return HermesAdapter()
 
 
 def _resolve_execution_metadata(
@@ -553,36 +526,6 @@ def _resolve_task_id(task: str, context: ToolContext, task_id: str | None) -> st
             return matching_ids[0]
 
     return f"task-{hashlib.sha256(task.encode('utf-8')).hexdigest()[:16]}"
-
-
-def _calculate_cost_usd(
-    model: str,
-    base_url: str,
-    input_tokens: int | None,
-    output_tokens: int | None,
-) -> float | None:
-    hostname = urlsplit(base_url).hostname
-    if hostname is not None and _is_loopback_host(hostname):
-        return 0.0
-
-    if model.endswith(":free"):
-        return 0.0
-
-    prices = TOKEN_PRICES_PER_MILLION.get(model)
-    if prices is None or input_tokens is None or output_tokens is None:
-        return None
-
-    input_price, output_price = prices
-    return (input_tokens * input_price + output_tokens * output_price) / 1_000_000
-
-
-def _is_loopback_host(hostname: str) -> bool:
-    if hostname.lower() == "localhost" or hostname.lower().endswith(".localhost"):
-        return True
-    try:
-        return ipaddress.ip_address(hostname).is_loopback
-    except ValueError:
-        return False
 
 
 def _git_commit() -> str:

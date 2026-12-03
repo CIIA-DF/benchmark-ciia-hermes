@@ -2,11 +2,10 @@
 
 import argparse
 import json
-import sys
 from pathlib import Path
 from uuid import uuid4
 
-from agents.hermes.adapter import HermesAdapter, MissingToolClientError
+from agents.hermes.adapter import HermesAdapter
 from contracts.models import ToolContext
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -103,17 +102,13 @@ def main():
             corpus_version=task["corpus_version"],
             requirements_version=task["requirements_version"],
         )
-        try:
-            run = adapter.run(
-                task["prompt"],
-                context,
-                task_id=task["task_id"],
-                split=args.split,
-                repetition=args.repetition,
-            )
-        except MissingToolClientError as exc:
-            print(f"Erro: {exc}", file=sys.stderr)
-            raise SystemExit(2) from exc
+        run = adapter.run(
+            task["prompt"],
+            context,
+            task_id=task["task_id"],
+            split=args.split,
+            repetition=args.repetition,
+        )
 
         print(f"Tarefa: {task['task_id']}")
         print("Resposta final do agente:")

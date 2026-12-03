@@ -1,55 +1,34 @@
-# Validação M — incorporação da `main` (PRs #12–#15) na `team/backend`
+# Validação M — importador da saída do parser RAG
 
-Data: 02–03/12/2026. Worktree `team/backend`. Motivo: o Roadmap de Conclusão de 02/12/2026 põe o PR #11 como primeiro bloqueio do caminho crítico; ele precisava ser atualizado sobre a `main` `7818bb1` (RAG #12, Hermes #13, Evaluation #14 e #15).
+Data: 02–03/12/2026. Worktree `team/backend`. Parte do Backend no item "conectar `pipelines/RAG-main/` às rotas do Backend" do Roadmap de Conclusão de 02/12/2026 (fronteira conjunta da [ADR 005](../05-decisoes/005-tools-fronteira-rag.md)).
 
-## Commits
+## Histórico do bloco
 
-| Commit | Conteúdo |
-| --- | --- |
-| `4367c94` | `git merge --no-ff origin/main` (pais `9cc7ddb` e `7818bb1`) |
-| `199a19a` | Importador da saída do parser RAG e [ADR 012](../05-decisoes/012-importacao-rag-busca-literal.md) (proposta) |
-| `dd93960` | Consumidor Hermes adaptado ao `ToolClient` v0.2 |
-| este | Registro M, comando do smoke e handoff dos agentes atualizados |
+O bloco começou com um merge local de `origin/main` (`7818bb1`) e a adaptação do Hermes ao `ToolClient` v0.2. Em paralelo, o mesmo trabalho entrou pela coordenação (`5821d6e`, PR #11 mesclado em `abb3523`), junto com o LangGraph (PR #18). Na reconciliação por merge com a `main` `ce0da32`, prevaleceram as versões da `main` em todos os arquivos fora do importador, inclusive `agents/hermes/` e `tests/hermes/`. Ficaram deste bloco apenas o importador, a [ADR 012](../05-decisoes/012-importacao-rag-busca-literal.md) e as linhas de índice.
 
-## Merge
+## Importador
 
-`git merge-tree` previu, e o merge confirmou, quatro conflitos textuais: `.env.example`, `agents/README.md`, `evaluation/README.md` e `evaluation/protocol.md`. `pyproject.toml` e `uv.lock` não mudaram na `main`; vale o lado do backend (com `alembic`). A ADR 003 da `main` não colide com a numeração 004–011.
+`scripts/import_rag_export.py` lê o `*.documentos.jsonl` do parser (`pipelines/RAG-main`) como dados e grava `Process`, `Document` e `Chunk` pelo `storage.ingest`, sem mudar contratos nem importar dependências do RAG-main (pymupdf, pgvector, torch).
 
-- `.env.example`: bloco do backend mantido; modelos sugeridos da ADR 003 e `LLM_MODEL=openai/gpt-4o-mini` da `main`.
-- `agents/README.md`: os dois lados unidos; a frase "não há adaptadores reais" saiu, porque o Hermes está na `main`.
-- `evaluation/README.md`: conteúdo da `main` mais a seção "Consumo do bloco E".
-- `evaluation/protocol.md`: reescrita da `main` mantida; a frase do backend sobre conferência independente de escritas virou a §4.3.
-- Notas desatualizadas pelo merge corrigidas em `docs/05-decisoes/README.md` e `docs/01-overview/project-status.md`.
-
-## Consumidor Hermes sobre a v0.2
-
-O adaptador da `main` foi escrito contra a v0.1: sem cliente injetado, criava `ToolClient(backend_url)`. Na v0.2 as tools exigem token de worker, contexto e reserva; 18 testes de `tests/hermes` falhavam (17 `TypeError` do construtor e 1 resposta 401 no ponta a ponta). Correção:
-
-- `HermesAdapter.run()` sem cliente levanta `MissingToolClientError` com a orientação do worker; a CLI `agents.hermes.run` sai com código 2; `adapter()` não cai mais num `HermesAdapter()` sem cliente.
-- Testes injetam o cliente; o ponta a ponta roda o adaptador real pela `RunBridge`, worker `hermes`, reserva com repetição 2, leitura com sucesso (texto da página chega à LLM) e `not_found`, conferidos pelo servidor.
-- Nenhum teste removido ou pulado: a coleta de `tests/hermes` foi de 46 para 48.
-
-## Importador RAG
-
-`scripts/import_rag_export.py` lê o `*.documentos.jsonl` do parser como dados e grava pelo `storage.ingest`, sem mudar contratos nem importar dependências do RAG-main. Regras e limites na [ADR 012](../05-decisoes/012-importacao-rag-busca-literal.md). `buscar_documentos` continua literal.
+- `process_id`: `processo_sei` com "/" trocado por "_"; o número original fica em `export_note`.
+- `document_id`: `SEI-<id>` quando único; ausente ou repetido, `DOC-<sha256(arquivo:página inicial)[:16]>`.
+- Páginas físicas do PDF; páginas sem texto listadas em `export_note` e completude `partial`; U+0000 é erro.
+- Tudo validado em memória antes da primeira escrita; reimportar a mesma entrada (mesmo conteúdo e mesmo `--completeness`) grava 0 chunks; falha parcial informa o progresso e reexecutar retoma.
+- `buscar_documentos` continua literal nesta coleta (ADR 012).
 
 ## Revisão de código
 
-Duas revisões independentes (merge + importador; Hermes). Achados baixos corrigidos antes dos commits: teste de imutabilidade que não provava a recusa do documento, nomes de arquivo no `export_note`, progresso em falha parcial, arquivo repetido, ID SEI numérico, docstring enganosa sobre 501, fábrica com fallback inútil e guia `docs/03-equipes/hermes.md` desatualizado. A skill de revisão automática rodou fora da worktree e seus achados foram descartados; a revisão valeu pela leitura manual.
+Revisão independente; achados baixos corrigidos antes do commit: teste de imutabilidade que não provava a recusa do documento, nomes de arquivo no `export_note`, progresso em falha parcial, arquivo repetido, ID SEI numérico e lacunas de teste. A skill de revisão automática rodou fora da worktree; a revisão valeu pela leitura manual.
 
 ## Comandos e resultados
 
-| Verificação | Commit | Resultado |
-| --- | --- | --- |
-| `ruff check .`, `ruff format --check .`, `scripts.validate_repository` | este | aprovados |
-| `scripts.dev test-integration` em PostgreSQL 17 descartável (`postgres:17`, loopback) | `4367c94` | 57 aprovados, 149 s |
-| `pytest tests/hermes tests/evaluation tests/backend/test_compat.py` (SQLite) | `dd93960` | 134 aprovados |
-| Ponta a ponta Hermes e `test_run.py`, três vezes seguidas | `dd93960` | 6 aprovados em cada |
-| `pytest tests/backend/test_import_rag_export.py` (SQLite) | `199a19a` | 18 aprovados |
+| Verificação | Resultado |
+| --- | --- |
+| `pytest tests/backend/test_import_rag_export.py` (SQLite) | 18 aprovados |
+| `ruff check .`, `ruff format --check .`, `scripts.validate_repository` | aprovados |
 
 ## Não verificado
 
-- Suíte completa local em SQLite e em PostgreSQL 17: duas tentativas interrompidas por falta de memória da máquina (uma terminou sem resumo confiável, a outra foi encerrada pelo sistema). A evidência da suíte completa fica com o CI do PR #11 (`quality`: `scripts.dev check`; `integration`: `test-integration`, `test-backend` e demo em PostgreSQL 17).
-- Hermes e LangGraph com LLM real ou OpenRouter; LangGraph sobre esta base (fora da `main`).
-- Revisão das equipes Hermes, Evaluation, Documentos e Coordenação.
-- `freeze_manifest.json` da Evaluation: o hash do `uv.lock` muda com este PR e precisa ser regerado pela equipe.
+- Suíte completa local: interrompida por falta de memória da máquina; a evidência fica com o CI da `team/backend`.
+- Importação de exportação real do SEI (nenhum documento real entra no repositório) e as 10 consultas de referência com a Metodologia.
+- Revisão da equipe de Documentos sobre a ADR 012.

@@ -42,6 +42,6 @@ uv run --locked python -m evaluation.metrics --generate-report
 
 ## Consumo do bloco E — 02/11/2026
 
-A [exportação canônica v2](../docs/04-operacoes/exportacao-canonica.md) separa declarado, observado e avaliado. Conferir export_version antes de consumir; não interpretar fases/ledger legado como tentativas físicas. verified_success/evaluator permanecem nulos até existir fonte independente. A revisão conjunta do consumidor continua pendente; esta entrega não coleta resultado científico.
+A [exportação canônica v2](../docs/04-operacoes/exportacao-canonica.md) separa declarado, observado e avaliado. Conferir `export_version` antes de consumir; não interpretar fases/ledger legado como tentativas físicas. `verified_success`/`evaluator` permanecem nulos até existir fonte independente. A revisão conjunta do consumidor continua pendente; esta entrega não coleta resultado científico.
 
 Próxima entrega: tarefas finais reservadas fora do Git aprovadas pelo especialista de domínio e congelamento pré-coleta.

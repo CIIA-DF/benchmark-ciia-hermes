@@ -1,6 +1,6 @@
 import hashlib
 import json
-import types
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
 from uuid import uuid4
@@ -9,11 +9,9 @@ import httpx
 import pytest
 
 from agents.hermes.adapter import (
-    MISSING_TOOL_CLIENT_MESSAGE,
     SYSTEM_PROMPT,
     HermesAdapter,
     HermesRunResult,
-    MissingToolClientError,
     _calculate_cost_usd,
     _resolve_task_id,
     adapter,
@@ -21,7 +19,6 @@ from agents.hermes.adapter import (
 )
 from agents.hermes.tools import catalog_version, inject_tool_context
 from agents.interface import ModelConfig
-from contracts.execution import ClaimedRun
 from contracts.models import ExperimentRun, ToolCallRecord, ToolContext
 
 
@@ -29,6 +26,7 @@ def _mock_openai_client(monkeypatch, responses, mock_model_config=True):
     requests = []
     tool_requests = []
     llm_headers = []
+    tool_client_urls = []
 
     class MockClient:
         def __init__(self, **kwargs):
@@ -43,12 +41,14 @@ def _mock_openai_client(monkeypatch, responses, mock_model_config=True):
             return False
 
         def post(self, url, **kwargs):
-            # Na v0.2 as tools passam pelo cliente injetado, nunca por este transporte da LLM.
-            assert "/tools/" not in url
-            assert "headers" not in kwargs
-            requests.append(kwargs["json"])
-            llm_headers.append(self.default_headers)
-            payload = responses.pop(0)
+            if "/tools/" in url:
+                tool_requests.append((url, kwargs["json"]))
+                payload = {"process": {"title": "Processo sintético"}}
+            else:
+                assert "headers" not in kwargs
+                requests.append(kwargs["json"])
+                llm_headers.append(self.default_headers)
+                payload = responses.pop(0)
             request = httpx.Request("POST", f"http://test{url}")
             return httpx.Response(200, json=payload, request=request)
 
@@ -64,21 +64,16 @@ def _mock_openai_client(monkeypatch, responses, mock_model_config=True):
             ),
         )
 
-    return requests, tool_requests, llm_headers
+    class MockToolClient:
+        def __init__(self, base_url, *_args, **_kwargs):
+            tool_client_urls.append(base_url)
 
+        def call(self, name, arguments):
+            tool_requests.append((f"/tools/{name}", arguments))
+            return {"process": {"title": "Processo sintético"}}
 
-class RecordingToolClient:
-    """Cliente de tools síncrono falso, no formato injetado pela RunBridge na v0.2."""
-
-    def __init__(self, calls=None, payload=None):
-        self.requests = calls if calls is not None else []
-        self.payload = (
-            payload if payload is not None else {"process": {"title": "Processo sintético"}}
-        )
-
-    def call(self, name, arguments):
-        self.requests.append((f"/tools/{name}", arguments))
-        return self.payload
+    monkeypatch.setattr("agents.hermes.adapter.ToolClient", MockToolClient)
+    return requests, tool_requests, llm_headers, tool_client_urls
 
 
 def _context():
@@ -141,9 +136,11 @@ def test_hermes_adapter_runs_tool_calls_and_records_usage(monkeypatch):
             "usage": {"prompt_tokens": 20, "completion_tokens": 8},
         },
     ]
-    requests, tool_requests, llm_headers = _mock_openai_client(monkeypatch, responses)
+    requests, tool_requests, llm_headers, tool_client_urls = _mock_openai_client(
+        monkeypatch, responses
+    )
 
-    adapter = HermesAdapter(tool_client=RecordingToolClient(tool_requests))
+    adapter = HermesAdapter()
     result = adapter.run("Consulte o processo.", context)
 
     assert isinstance(result, ExperimentRun)
@@ -172,6 +169,7 @@ def test_hermes_adapter_runs_tool_calls_and_records_usage(monkeypatch):
     assert requests[0]["tools"]
     assert requests[1]["messages"][-1]["role"] == "tool"
     assert requests[1]["messages"][-1]["tool_call_id"] == "call-1"
+    assert tool_client_urls == ["http://127.0.0.1:8000"]
     assert requests[0]["temperature"] == 0.0
     assert requests[0]["seed"] == 42
 
@@ -180,9 +178,7 @@ def test_hermes_adapter_uses_supplied_task_id(monkeypatch):
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
     _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run(
-        "Tarefa sintética.", _context(), task_id="DEV-001"
-    )
+    result = HermesAdapter().run("Tarefa sintética.", _context(), task_id="DEV-001")
 
     assert result.task_id == "DEV-001"
 
@@ -191,7 +187,7 @@ def test_hermes_adapter_uses_supplied_parameters(monkeypatch):
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
     _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run(
+    result = HermesAdapter().run(
         "Tarefa sintética.",
         _context(),
         task_id="CUSTOM-001",
@@ -271,19 +267,23 @@ def test_hermes_adapter_handles_backend_tool_error(monkeypatch):
             return False
 
         def post(self, url, **kwargs):
-            assert "/tools/" not in url
+            if "/tools/" in url:
+                error_body = {
+                    "code": "not_implemented",
+                    "message": "Contrato previsto; ferramenta ainda não implementada.",
+                    "run_id": str(context.run_id),
+                    "retryable": False,
+                }
+                request = httpx.Request("POST", f"http://test{url}")
+                return httpx.Response(501, json=error_body, request=request)
             requests.append(kwargs["json"])
             payload = responses.pop(0)
             request = httpx.Request("POST", f"http://test{url}")
             return httpx.Response(200, json=payload, request=request)
 
-    class GenericHttpStatusErrorClient:
-        """Cliente injetado que levanta um httpx.HTTPStatusError genérico (501), não ToolCallError.
-
-        Cobre só o tratamento do adaptador para erros HTTP não definitivos. Nos clientes v0.2 um
-        501 real vira ToolCallError (definitivo), coberto por
-        test_hermes_adapter_propagates_definitive_tool_call_error_immediately.
-        """
+    class ErrorToolClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
 
         def call(self, name, arguments):
             error_body = {
@@ -294,9 +294,10 @@ def test_hermes_adapter_handles_backend_tool_error(monkeypatch):
             }
             request = httpx.Request("POST", f"http://test/tools/{name}")
             response = httpx.Response(501, json=error_body, request=request)
-            raise httpx.HTTPStatusError("501", request=request, response=response)
+            raise httpx.HTTPStatusError("501 Not Implemented", request=request, response=response)
 
     monkeypatch.setattr("agents.hermes.adapter.httpx.Client", MockClient)
+    monkeypatch.setattr("agents.hermes.adapter.ToolClient", ErrorToolClient)
     monkeypatch.setattr(
         "agents.hermes.adapter._model_config_from_environment",
         lambda: ModelConfig(
@@ -307,7 +308,7 @@ def test_hermes_adapter_handles_backend_tool_error(monkeypatch):
         ),
     )
 
-    adapter = HermesAdapter(tool_client=GenericHttpStatusErrorClient())
+    adapter = HermesAdapter()
     result = adapter.run("Consulte os requisitos normativos.", context)
 
     assert result.agent_declared_success is True
@@ -333,7 +334,7 @@ def test_hermes_adapter_uses_task_id_from_context(monkeypatch, tmp_path):
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
     _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run("Tarefa sintética.", context)
+    result = HermesAdapter().run("Tarefa sintética.", context)
 
     assert result.task_id == "DEV-CONTEXT-001"
 
@@ -351,7 +352,7 @@ def test_hermes_adapter_resolves_task_id_from_catalog_when_called_positionally(
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
     _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run(task_prompt, _context())
+    result = HermesAdapter().run(task_prompt, _context())
 
     assert result.task_id == "DEV-TEST-001"
 
@@ -426,9 +427,7 @@ def test_hermes_adapter_records_cost_in_experiment_run(monkeypatch):
         ),
     )
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run(
-        "Tarefa sintética.", _context(), task_id="DEV-001"
-    )
+    result = HermesAdapter().run("Tarefa sintética.", _context(), task_id="DEV-001")
 
     assert result.cost_usd == 0.00135
 
@@ -442,7 +441,7 @@ def test_hermes_adapter_uses_git_commit_when_environment_is_unset(monkeypatch):
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
     _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run("Tarefa sintética.", _context())
+    result = HermesAdapter().run("Tarefa sintética.", _context())
 
     assert result.code_commit == "abc123"
 
@@ -471,9 +470,9 @@ def test_hermes_adapter_reports_invalid_tool_arguments_and_continues(monkeypatch
         },
         {"choices": [{"message": {"role": "assistant", "content": "A chamada falhou."}}]},
     ]
-    requests, tool_requests, _ = _mock_openai_client(monkeypatch, responses)
+    requests, tool_requests, _, _ = _mock_openai_client(monkeypatch, responses)
 
-    adapter = HermesAdapter(tool_client=RecordingToolClient(tool_requests))
+    adapter = HermesAdapter()
     result = adapter.run("Consulte o processo.", _context())
 
     assert len(requests) == 2
@@ -511,11 +510,9 @@ def test_hermes_adapter_retries_malformed_tool_call_envelope(monkeypatch, tool_c
         },
         {"choices": [{"message": {"role": "assistant", "content": "Não foi possível consultar."}}]},
     ]
-    requests, tool_requests, _ = _mock_openai_client(monkeypatch, responses)
+    requests, tool_requests, _, _ = _mock_openai_client(monkeypatch, responses)
 
-    result = HermesAdapter(tool_client=RecordingToolClient(tool_requests)).run(
-        "Consulte o processo.", _context()
-    )
+    result = HermesAdapter().run("Consulte o processo.", _context())
 
     assert len(requests) == 2
     assert requests[1]["messages"][-1]["role"] == "user"
@@ -532,23 +529,25 @@ def test_hermes_adapter_accepts_openrouter_environment_and_optional_headers(monk
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "60")
     monkeypatch.setenv("OPENROUTER_HTTP_REFERER", "https://example.test")
     monkeypatch.setenv("OPENROUTER_TITLE", "CIIA Hermes test")
+    monkeypatch.setenv("BACKEND_URL", "http://backend.test:8000")
     responses = [{"choices": [{"message": {"role": "assistant", "content": "Concluído."}}]}]
-    requests, _, llm_headers = _mock_openai_client(
+    requests, _, llm_headers, tool_client_urls = _mock_openai_client(
         monkeypatch,
         responses,
         mock_model_config=False,
     )
 
-    result = HermesAdapter(tool_client=RecordingToolClient()).run("Tarefa sintética.", _context())
+    result = HermesAdapter().run("Tarefa sintética.", _context())
 
     assert result.model == "openai/gpt-4o-mini"
     assert len(requests) == 1
     assert llm_headers[0]["Authorization"] == "Bearer test-openrouter-key"
     assert llm_headers[0]["HTTP-Referer"] == "https://example.test"
     assert llm_headers[0]["X-OpenRouter-Title"] == "CIIA Hermes test"
+    assert tool_client_urls == ["http://backend.test:8000"]
 
 
-def test_hermes_adapter_injects_context_into_injected_tool_client(monkeypatch):
+def test_hermes_adapter_injects_context_and_uses_backend_url(monkeypatch):
     context = ToolContext(
         run_id=uuid4(),
         process_id="PROC-DEMO-002",
@@ -584,10 +583,12 @@ def test_hermes_adapter_injects_context_into_injected_tool_client(monkeypatch):
         },
     ]
     tool_requests = []
+    received_base_urls = []
 
     class MockClient:
         def __init__(self, *args, **kwargs):
-            pass
+            if "base_url" in kwargs:
+                received_base_urls.append(kwargs["base_url"])
 
         def __enter__(self):
             return self
@@ -596,13 +597,26 @@ def test_hermes_adapter_injects_context_into_injected_tool_client(monkeypatch):
             return False
 
         def post(self, url, **kwargs):
-            # Na v0.2 só a LLM usa este transporte; as tools vão pelo cliente injetado.
-            assert "/tools/" not in url
+            if "/tools/" in url:
+                tool_requests.append((url, kwargs["json"]))
+                payload = {"results": []}
+            else:
+                payload = responses.pop(0)
             request = httpx.Request("POST", f"http://test{url}")
-            return httpx.Response(200, json=responses.pop(0), request=request)
+            return httpx.Response(200, json=payload, request=request)
+
+    class CaptureToolClient:
+        def __init__(self, base_url, *_args, **_kwargs):
+            received_base_urls.append(base_url)
+
+        def call(self, name, arguments):
+            tool_requests.append((f"/tools/{name}", arguments))
+            return {"items": []}
 
     monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("BACKEND_URL", "http://custom-backend:9000")
     monkeypatch.setattr("agents.hermes.adapter.httpx.Client", MockClient)
+    monkeypatch.setattr("agents.hermes.adapter.ToolClient", CaptureToolClient)
     monkeypatch.setattr(
         "agents.hermes.adapter.ModelConfig.from_environment",
         lambda: type(
@@ -617,31 +631,16 @@ def test_hermes_adapter_injects_context_into_injected_tool_client(monkeypatch):
         )(),
     )
 
-    result = HermesAdapter(
-        tool_client=RecordingToolClient(tool_requests, payload={"results": []})
-    ).run("Busque despacho.", context)
+    result = HermesAdapter().run("Busque despacho.", context)
 
     assert result.agent_declared_success is True
+    assert "http://custom-backend:9000" in received_base_urls
     assert len(tool_requests) == 1
-    call_name, call_payload = tool_requests[0]
-    assert call_name == "/tools/buscar_documentos"
+    call_url, call_payload = tool_requests[0]
+    assert call_url == "/tools/buscar_documentos"
     # Garante que os campos de contexto foram injetados e o parâmetro da LLM foi preservado
     expected_args = {**context.model_dump(mode="json"), "query": "despacho"}
     assert call_payload == expected_args
-
-
-def test_hermes_adapter_requires_injected_tool_client_in_v02(monkeypatch):
-    # BACKEND_URL não faz mais o adaptador criar um ToolClient v0.1 por conta própria.
-    monkeypatch.setenv("BACKEND_URL", "http://custom-backend:9000")
-    requests, _, _ = _mock_openai_client(monkeypatch, [])
-
-    with pytest.raises(MissingToolClientError, match="agents.worker --executor hermes") as info:
-        HermesAdapter().run("Tarefa sintética.", _context())
-
-    assert isinstance(info.value, RuntimeError)
-    assert str(info.value) == MISSING_TOOL_CLIENT_MESSAGE
-    assert "--adapter agents.hermes.adapter:adapter" in str(info.value)
-    assert requests == []
 
 
 def test_hermes_adapter_accepts_injected_tool_client_and_execution_metadata(monkeypatch):
@@ -747,7 +746,7 @@ def test_hermes_adapter_run_with_result_and_sink_persistence(monkeypatch):
             return run
 
     sink = FakeSink()
-    hermes = create_adapter(tool_client=RecordingToolClient(), sink=sink)
+    hermes = create_adapter(sink=sink)
 
     first = hermes.run_with_result("Tarefa 1", context, task_id="DEV-001")
     assert isinstance(first, HermesRunResult)
@@ -897,135 +896,144 @@ def test_hermes_adapter_tracks_unobserved_tool_calls_p10_when_connection_fails(m
     assert result.parameters["unobserved_tool_calls"] == 1
 
 
-def _bridge_llm(monkeypatch, responses, seen):
-    """LLM falsa só para o adaptador: troca o módulo httpx visto por agents.hermes.adapter."""
-
-    class FakeLLM:
-        def __init__(self, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc_info):
-            return False
-
-        def post(self, url, **kwargs):
-            assert url.endswith("/chat/completions"), url
-            seen.append(kwargs["json"])
-            request = httpx.Request("POST", url)
-            return httpx.Response(200, json=responses.pop(0), request=request)
-
-    module = types.ModuleType("httpx_hermes_fake")
-    module.__dict__.update(httpx.__dict__)
-    module.Client = FakeLLM
-    monkeypatch.setattr("agents.hermes.adapter.httpx", module)
-    monkeypatch.setattr(
-        "agents.hermes.adapter._model_config_from_environment",
-        lambda: ModelConfig(
-            base_url="http://llm.invalid/v1", model="model-test", api_key="x", timeout_seconds=5
-        ),
-    )
-
-
-def _llm_round(calls=None, content=None, usage=(10, 5)):
-    message = {"role": "assistant", "content": content}
-    if calls:
-        message["tool_calls"] = [
-            {
-                "id": f"call-{index}",
-                "type": "function",
-                "function": {"name": name, "arguments": json.dumps(args)},
-            }
-            for index, (name, args) in enumerate(calls)
-        ]
-    return {
-        "choices": [{"message": message}],
-        "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1]},
-    }
-
-
-def test_hermes_adapter_end_to_end_through_run_bridge_on_v02_backend(engine, corpus, monkeypatch):
-    """Adaptador Hermes real pela RunBridge contra o backend v0.2 autenticado (LLM falsa)."""
+def test_hermes_adapter_end_to_end_against_local_backend_app(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from pipelines.documents.ingest import chunk_document
+    from pipelines.documents.ingest import chunk_document, load_fixture
     from services.backend.app import create_app
     from services.backend.auth import provision
-    from services.backend.storage import ingest
-    from tests.backend.test_compat import drive
+    from services.backend.storage import ingest, initialize, make_engine
 
-    monkeypatch.setenv("ENABLED_EXECUTORS", "simulation,hermes")
-    process, document = corpus
+    db_path = tmp_path / "e2e_hermes.db"
+    engine = make_engine(f"sqlite:///{db_path}")
+    initialize(engine)
+    examples_dir = Path(__file__).resolve().parents[2] / "examples"
+    process, document = load_fixture(examples_dir)
     ingest(engine, process, document, chunk_document(document))
     operator_token, worker_token = uuid4().hex, uuid4().hex
     grants = [(process.process_id, process.corpus_version)]
-    provision(engine, "operator-hermes", operator_token, "operator", grants, can_write=True)
+    provision(engine, "op-hermes-e2e", operator_token, "operator", grants, can_write=True)
     provision(
-        engine, "worker-hermes", worker_token, "worker", grants, can_write=True, executor="hermes"
+        engine,
+        "wk-hermes-e2e",
+        worker_token,
+        "worker",
+        grants,
+        can_write=True,
+        executor="simulation",
     )
-
-    seen = []
-    _bridge_llm(
-        monkeypatch,
-        [
-            _llm_round(
-                [
-                    ("consultar_processo", {}),
-                    ("ler_documento", {"document_id": "DOC-DEMO-001"}),
-                    ("ler_documento", {"document_id": "DOC-NAO-EXISTE"}),
-                ]
-            ),
-            _llm_round(content="Resposta sintética pela ponte."),
-        ],
-        seen,
+    app = create_app(engine)
+    http_client = TestClient(app)
+    run_resp = http_client.post(
+        "/runs",
+        headers={"Authorization": f"Bearer {operator_token}"},
+        json={
+            "process_id": process.process_id,
+            "corpus_version": process.corpus_version,
+            "requirements_version": process.requirements_version,
+            "task": "Consulte a previsão de entrega do material didático.",
+            "task_id": "DEV-001",
+            "idempotency_key": str(uuid4()),
+        },
     )
-
-    with TestClient(create_app(engine)) as client:
-        client.operator_headers = {"Authorization": "Bearer " + operator_token}
-        client.worker_headers = {"Authorization": "Bearer " + worker_token}
-        reserved = client.post(
-            "/runs",
-            headers=client.operator_headers,
-            json={
-                "process_id": process.process_id,
-                "corpus_version": process.corpus_version,
-                "requirements_version": process.requirements_version,
-                "executor": "hermes",
-                "task": "Tarefa fictícia Hermes",
-                "task_id": "DEV-001",
-                "repetition": 2,
-                "idempotency_key": str(uuid4()),
-            },
-        )
-        assert reserved.status_code == 202, reserved.text
-        claimed = client.post(
-            "/runs/claim", headers=client.worker_headers, json={"executor": "hermes"}
-        )
-        assert claimed.status_code == 200, claimed.text
-        execution = ClaimedRun.model_validate(claimed.json())
-        stored = drive(client, execution, adapter())
-
-    assert stored["status"] == "succeeded", stored
-    report = stored["result"]["experiment"]
-    assert report["executor"] == "hermes"
-    assert (report["task_id"], report["split"], report["repetition"]) == (
-        "DEV-001",
-        "development",
-        2,
+    assert run_resp.status_code == 202, run_resp.text
+    claim_resp = http_client.post(
+        "/runs/claim",
+        headers={"Authorization": f"Bearer {worker_token}"},
+        json={"executor": "simulation"},
     )
-    assert [c["tool"] for c in report["tool_calls"]] == [
+    assert claim_resp.status_code == 200, claim_resp.text
+    claimed = claim_resp.json()
+
+    class InProcessToolClient:
+        def __init__(self, test_client, headers):
+            self.http = test_client
+            self.headers = headers
+
+        def call(self, name, arguments):
+            resp = self.http.post(f"/tools/{name}", json=arguments, headers=self.headers)
+            resp.raise_for_status()
+            return resp.json()
+
+    responses = [
+        {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call-e2e-1",
+                                "type": "function",
+                                "function": {
+                                    "name": "consultar_processo",
+                                    "arguments": "{}",
+                                },
+                            },
+                            {
+                                "id": "call-e2e-2",
+                                "type": "function",
+                                "function": {
+                                    "name": "buscar_documentos",
+                                    "arguments": '{"query": "dezembro de 2026", "limit": 5}',
+                                },
+                            },
+                            {
+                                "id": "call-e2e-3",
+                                "type": "function",
+                                "function": {
+                                    "name": "ler_documento",
+                                    "arguments": '{"document_id": "DOC-DEMO-001"}',
+                                },
+                            },
+                        ],
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 40},
+        },
+        {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": (
+                            "A previsão de entrega do material didático é dezembro de 2026 "
+                            "[DOC-DEMO-001, página 2]. A exportação do processo é parcial."
+                        ),
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 240, "completion_tokens": 35},
+        },
+    ]
+    requests, _, _, _ = _mock_openai_client(monkeypatch, responses)
+
+    context = ToolContext.model_validate(claimed["context"])
+    tool_headers = {
+        "Authorization": f"Bearer {worker_token}",
+        "X-Run-Token": claimed["run_token"],
+    }
+    hermes = HermesAdapter(tool_client=InProcessToolClient(http_client, tool_headers))
+    prompt = (
+        "Consulte a previsão de entrega do material didático e informe a fonte "
+        "e o limite da exportação."
+    )
+    run_result = hermes.run_with_result(prompt, context)
+
+    assert run_result.experiment_run.task_id == "DEV-001"
+    assert run_result.experiment_run.agent_declared_success is True
+    assert "[DOC-DEMO-001, página 2]" in run_result.response
+    assert [c.tool for c in run_result.experiment_run.tool_calls] == [
         "consultar_processo",
-        "ler_documento",
+        "buscar_documentos",
         "ler_documento",
     ]
-    # A tool corrigível (not_found) volta ao modelo como erro e não derruba o run.
-    assert [c["status"] for c in report["tool_calls"]] == ["ok", "ok", "error"]
-    assert (report["input_tokens"], report["output_tokens"]) == (20, 10)
-    assert stored["result"]["answer"] == "Resposta sintética pela ponte."
-    tool_messages = [m for m in seen[1]["messages"] if m["role"] == "tool"]
-    assert len(tool_messages) == 3
-    # Payload bem-sucedido chega à LLM com o texto real da página do corpus.
-    assert "dezembro de 2026" in tool_messages[1]["content"]
-    assert json.loads(tool_messages[2]["content"])["error"]["code"] == "not_found"
-    assert report["run_id"] == str(execution.run_id)
+    assert all(c.status == "ok" for c in run_result.experiment_run.tool_calls)
+    assert run_result.experiment_run.input_tokens == 360
+    assert run_result.experiment_run.output_tokens == 75
+    # Confirma que o conteúdo real da página 2 do banco foi entregue à LLM
+    tool_msgs = [m for m in requests[1]["messages"] if m["role"] == "tool"]
+    assert len(tool_msgs) == 3
+    assert "dezembro de 2026" in tool_msgs[2]["content"]

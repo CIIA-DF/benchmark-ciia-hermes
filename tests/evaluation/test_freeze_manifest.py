@@ -36,7 +36,8 @@ def test_freeze_manifest_exists_and_is_valid_json():
 def test_freeze_manifest_uv_lock_hash_matches_disk():
     data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     freeze = data["methodological_freeze"]
-    expected_hash = hashlib.sha256(UV_LOCK_PATH.read_bytes()).hexdigest()
+    # Normaliza CRLF -> LF para garantir invariância entre Windows e CI Linux.
+    expected_hash = hashlib.sha256(UV_LOCK_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     manifest_hash = freeze["environment"]["uv_lock_sha256"]
     assert manifest_hash == expected_hash, "Hash do uv.lock no manifesto diverge do arquivo real"
 

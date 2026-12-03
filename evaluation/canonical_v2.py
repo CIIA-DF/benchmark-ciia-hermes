@@ -83,12 +83,16 @@ def _attempt_succeeded(attempt: dict[str, Any]) -> bool:
     http_status = attempt.get("http_status")
     if isinstance(http_status, int) and 200 <= http_status < 300:
         return True
-    if attempt.get("response_state") == "completed" and not attempt.get("code"):
+    if attempt.get("response_state") in ("prepared", "completed") and not attempt.get("code"):
         return True
     phases = attempt.get("phases") or []
     if isinstance(phases, list):
         for phase in phases:
-            if isinstance(phase, dict) and phase.get("phase") in ("effect", "completed"):
+            if isinstance(phase, dict) and phase.get("phase") in (
+                "effect",
+                "effect_confirmed",
+                "completed",
+            ):
                 return True
     return False
 
@@ -295,7 +299,7 @@ def canonical_v2_to_experiment_run(
     agent_declared_success = bool(
         decl_exp.get("agent_declared_success")
         if decl_exp.get("agent_declared_success") is not None
-        else (declared.get("status") == "completed")
+        else (declared.get("status") in ("succeeded", "completed"))
     )
 
     verified_success = evaluated.get("verified_success")
@@ -441,9 +445,10 @@ def _summarize_v2_group(records: list[dict[str, Any]]) -> dict[str, Any]:
             )
 
         decl_success = bool(
-            decl_exp.get("agent_declared_success") or declared.get("status") == "completed"
+            decl_exp.get("agent_declared_success")
+            or declared.get("status") in ("succeeded", "completed")
         )
-        obs_completed = observed.get("status") == "completed"
+        obs_completed = observed.get("status") in ("succeeded", "completed")
         decl_art_ids = decl_exp.get("persisted_artifact_ids") or []
         obs_art_ids = [
             a.get("artifact_id") for a in obs_arts if isinstance(a, dict) and a.get("artifact_id")

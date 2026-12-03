@@ -1,20 +1,23 @@
 {
-  "manifest_version": "1.0.0",
-  "created_at": "2026-11-17T19:00:00Z",
+  "manifest_version": "1.1.0",
+  "created_at": "2026-12-02T23:30:00Z",
   "methodological_freeze": {
     "status": "frozen_pilot",
-    "description": "Congelamento metodológico preliminar para piloto e baseline do benchmark pareado Hermes vs LangGraph.",
+    "description": "Congelamento metodológico conciliado pós-PR #17 e PR #18 (LangGraph + Hermes sobre worker v0.2) para validação piloto e transição controlada ao frozen_final.",
     "code_commit": {
-      "frozen_commit": "219d9d66f4fcbdf2559530438cf56eecbeebf036",
-      "branch": "task/evaluation-tasks-piloto",
-      "ambiguity_notes": "O commit 219d9d6 representa a base da frente de avaliação agora atualizada com as 15 tarefas piloto do dev_set (DEV-001 a DEV-015). Os adaptadores operacionais dos agentes encontram-se em branches de desenvolvimento separadas e ainda não foram integrados à branch principal (main) nem a esta branch de avaliação: o adaptador Hermes está em origin/feat/hermes / origin/team/hermes, e o grafo LangGraph está em origin/task/langgraph-grafo. O repositório principal (main) contém apenas stubs nos diretórios agents/hermes e agents/langgraph. Um congelamento metodológico unificado final exigirá a integração de todas as frentes na branch main."
+      "frozen_commit": "ce0da3237e59353f22c1189882db893257b44630",
+      "branch": "team/evaluation",
+      "ambiguity_notes": "Baseado em origin/main (ce0da32, com PR #18 já integrado) e uv_lock_sha256 37436f35cd7e5bd32fb716e9c72959d328889e5cd0145695b2efa2465ffab5d1, com PR #17 (task/evaluation-pr-main) pendente de merge na main. Adaptadores Hermes (agents/hermes/adapter.py) e LangGraph (agents/langgraph/bridge.py) operam via worker v0.2 compartilhando agents/protocol.py e contracts/catalog.py. A transição para status 'frozen_final' exige: (1) merge do PR #17 na branch main para consolidar commit único congelado, (2) decisão final sobre corpus_version (synthetic-v1 vs integração do RAG SEI às ferramentas HTTP), (3) endpoint LLM pago configurado via ambiente privado (ADR 003) e (4) execução oficial pareada com dupla avaliação cega humana."
     },
     "environment": {
       "python_version": ">=3.12,<3.13",
-      "uv_lock_sha256": "c716326acfead3cfcaf2bcf373636d7d6b16123645d0178339ac784f255717ca",
+      "uv_lock_sha256": "37436f35cd7e5bd32fb716e9c72959d328889e5cd0145695b2efa2465ffab5d1",
       "relevant_dependencies": {
         "fastapi": "0.142.0",
         "httpx": "0.28.1",
+        "langchain-core": "1.8.5",
+        "langchain-openai": "1.8.5",
+        "langgraph": "1.2.24",
         "psycopg": "3.3.6",
         "pydantic": "2.13.5",
         "pytest": "9.1.1",
@@ -28,7 +31,8 @@
       "corpus_version": "synthetic-v1",
       "requirements_version": "demo-v1",
       "process_id": "PROC-DEMO-001",
-      "notes": "Corpus 100% sintético homologado para desenvolvimento e piloto, contendo documentos fictícios (DOC-DEMO-001)."
+      "catalog_version": "f419b756f28a47ace8f413ddc7204c66f9e30059991ba8e9b664d05100e77e2c",
+      "notes": "Corpus 100% sintético homologado para desenvolvimento e piloto (DOC-DEMO-001). Busca HTTP segue literal (busca vetorial RAG SEI do PR #12 ainda não integrada às rotas /tools)."
     },
     "tasks": {
       "dev_set": {
@@ -54,7 +58,21 @@
           "DEV-014",
           "DEV-015"
         ],
-        "status": "15 tarefas piloto incorporadas no catálogo de desenvolvimento dev_set (conforme origin/team/evaluation); congelamento definitivo e execução oficial dependem da homologação final com a coordenação."
+        "status": "15 tarefas piloto homologadas no catálogo de desenvolvimento dev_set."
+      },
+      "extended_dev_set": {
+        "split": "development",
+        "tasks_file": "evaluation/tasks_extended.json",
+        "tasks_file_sha256": "eb17605bfc5c94cc48a8768697bc0de3475b7045e34206a2d676b7ef4bcbc51c",
+        "count_available": 5,
+        "task_ids": [
+          "DEV-016",
+          "DEV-017",
+          "DEV-018",
+          "DEV-019",
+          "DEV-020"
+        ],
+        "status": "5 tarefas estendidas cobrindo escrita autorizada (allow_writes=True) e corpus multi-documento SEI (RAG-01/RAG-02)."
       },
       "test_set_secret": {
         "split": "test_set_secret",
@@ -67,37 +85,35 @@
           "BLIND-004",
           "BLIND-005"
         ],
-        "status": "5 tarefas cegas estruturadas em evaluation/test_set_secret/ (fora do versionamento público via .gitignore).",
-        "notes": "Conjunto cego reservado baseado em corpus 100% sintético próprio (PROC-BLIND-001 e PROC-BLIND-002). Conteúdo mantido fora de arquivos rastreados pelo Git para prevenir data leakage."
+        "status": "5 tarefas cegas estruturadas em evaluation/test_set_secret/ (fora do Git) com avaliadores determinísticos em rubric_auto.py.",
+        "notes": "Conjunto cego reservado baseado em corpus 100% sintético próprio (PROC-BLIND-001 e PROC-BLIND-002)."
       }
     },
     "adapter_prompts": {
       "hermes": {
-        "source_branch": "origin/feat/hermes",
-        "source_file": "agents/hermes/adapter.py",
+        "source_branch": "origin/main (PR #13 + PR #18)",
+        "source_file": "agents/protocol.py (via agents/hermes/adapter.py)",
         "prompt_variable": "SYSTEM_PROMPT",
         "prompt_sha256": "4c3a60046f0c743fd29f60e746ea91565721387d9c6b745e196fdc801653d976",
-        "alternate_branch_reference": {
-          "source_branch": "origin/team/hermes",
-          "source_file": "agents/hermes/adapter.py",
-          "prompt_sha256": "6e1b10d28e880b8c0d82ac38a9f83a9619e2f78ba2eadcf8f3ce691f78839f0e"
-        },
-        "notes": "O prompt oficial da feature branch feat/hermes instrui citação estrita de documento/página física e tratamento de busca vazia. A branch team/hermes possui versão preliminar compactada."
+        "notes": "System prompt unificado em agents/protocol.py e compartilhado entre Hermes e LangGraph para paridade estrita."
       },
       "langgraph": {
-        "source_branch": "origin/task/langgraph-grafo",
-        "source_file": "agents/langgraph/graph.py",
-        "prompt_variable": "system_prompt (default in build_graph)",
-        "prompt_sha256": "00010522357b92625845289cbcafbf45281b42f39a9799a51aa89a9390491200",
-        "notes": "Prompt padrão parametrizado na função build_graph da branch task/langgraph-grafo."
+        "source_branch": "origin/task/langgraph-pr-main (PR #18)",
+        "source_file": "agents/protocol.py (via agents/langgraph/graph.py)",
+        "prompt_variable": "SYSTEM_PROMPT (DEFAULT_SYSTEM_PROMPT)",
+        "prompt_sha256": "4c3a60046f0c743fd29f60e746ea91565721387d9c6b745e196fdc801653d976",
+        "notes": "DEFAULT_SYSTEM_PROMPT referencia diretamente agents.protocol.SYSTEM_PROMPT no grafo LangGraph."
       }
     },
     "experimental_parameters": {
       "repetitions_per_task": 5,
       "pairing_mode": "paired_identical_conditions",
-      "model_endpoint": "fixed_in_execution_run",
+      "model_endpoint": "openrouter_adr003_pending_private_key",
       "temperature": 0.0,
-      "max_tool_rounds": 10
+      "seed": 42,
+      "max_tool_rounds": 10,
+      "max_tool_calls_budget": 8,
+      "timeout_seconds": 120
     }
   }
 }

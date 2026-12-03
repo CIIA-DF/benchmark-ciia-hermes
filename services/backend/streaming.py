@@ -11,6 +11,9 @@ from starlette.types import Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
+POLL_MIN_SECONDS = 0.2
+POLL_MAX_SECONDS = 1.0
+
 
 class LeasedStreamingResponse(StreamingResponse):
     """Libera a reserva de SSE ao encerrar ou cancelar, inclusive sem iniciar iteração."""
@@ -30,3 +33,10 @@ class LeasedStreamingResponse(StreamingResponse):
                 except SQLAlchemyError:
                     # Database failure cannot promise immediate release; durable TTL recovers it.
                     logger.warning("stream_lease_release_unavailable")
+
+
+def next_poll_delay(previous: float, had_items: bool) -> float:
+    """Calcula a próxima espera do polling: mínimo com itens, dobra sem itens até o teto."""
+    if had_items:
+        return POLL_MIN_SECONDS
+    return max(POLL_MIN_SECONDS, min(previous * 2, POLL_MAX_SECONDS))

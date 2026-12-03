@@ -29,6 +29,7 @@ Markdown orienta; permissões, revisão e CI impõem controles técnicos.
 - Consolidação local de 25/10/2026: as conversas de implementação e auditoria usam esta mesma worktree `team/backend`, com diretório explícito nos comandos. `D:\benchmark-ciia-hermes` permanece preservado como cópia anterior; seu estado não representa a entrega atual. Coordene edições simultâneas dos mesmos arquivos e valide as correções aqui, sem replicá-las entre checkouts.
 
 - Worktree desta entrega: `C:\Users\roger\.codex\worktrees\backend-tools\benchmark-ciia-hermes`, branch `team/backend`. Confirme diretório e branch antes de editar; preserve também o trabalho do checkout `D:\benchmark-ciia-hermes`.
+- Responsável e referência da frente: Roger Quinelato — roger.quinelato@undf.edu.br.
 - Autorização atual: trabalho local. Commits de implementação, push, PR e publicação dependem de solicitação posterior do responsável.
 - Antes de continuar features, leia `docs/02-arquitetura/backend-prd.md`, `docs/02-arquitetura/backend-tdd.md` e as decisões em `docs/05-decisoes/README.md`.
 - Escopo: seis tools, API de consumo, memória do chat e interface de entrada/retorno. Backend executa operações; agentes selecionam ferramentas. Documentos/RAG mantém ingestão e corpus; as equipes Hermes/LangGraph fornecem adaptadores reais.

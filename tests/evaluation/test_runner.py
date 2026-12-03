@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import sys
 from datetime import UTC, datetime
@@ -448,17 +447,9 @@ def test_resolve_adapter_simulation_and_missing_real_adapters(monkeypatch):
     assert run.executor == "simulation"
     assert run.run_id == ctx.run_id
 
-    for name, module_name in (
-        ("hermes", "agents.hermes.adapter"),
-        ("langgraph", "agents.langgraph.adapter"),
-    ):
-        if importlib.util.find_spec(module_name) is not None:
-            real_adapter = resolve_adapter(name)
-            assert callable(getattr(real_adapter, "run", None))
-        with monkeypatch.context() as m:
-            m.setitem(sys.modules, module_name, None)
-            with pytest.raises(NotImplementedError, match=name):
-                resolve_adapter(name)
+    for name in ("hermes", "langgraph"):
+        with pytest.raises(NotImplementedError, match=name):
+            resolve_adapter(name)
 
     with pytest.raises(ValueError, match="desconhecido"):
         resolve_adapter("inexistente")
@@ -1148,7 +1139,23 @@ def test_run_bridge_sink_p10_catalog_version_and_final_freeze_readiness(tmp_path
     assert readiness["extended_set_task_count"] == 5
     assert readiness["deterministic_rubric_evaluators_count"] == 25
     assert readiness["evaluation_framework_100_percent_ready"] is True
+    assert readiness["hermes_adapter_in_current_branch"] is True
+    assert readiness["langgraph_adapter_in_current_branch"] is True
+    assert readiness["shared_protocol_in_current_branch"] is True
+    assert readiness["ready_for_final_freeze_on_main"] is True
 
     runner_main(["--check-final-freeze-readiness"])
     cli_readiness = json.loads(capsys.readouterr().out)
     assert cli_readiness["evaluation_framework_100_percent_ready"] is True
+    assert cli_readiness["ready_for_final_freeze_on_main"] is True
+
+    freeze_snap = tmp_path / "freeze_candidate.json"
+    runner_main(["--prepare-final-freeze", str(freeze_snap)])
+    capsys.readouterr()
+    assert freeze_snap.is_file()
+    snap_data = json.loads(freeze_snap.read_text(encoding="utf-8"))
+    assert snap_data["uv_lock_sha256"] == (
+        "37436f35cd7e5bd32fb716e9c72959d328889e5cd0145695b2efa2465ffab5d1"
+    )
+    assert snap_data["budget"]["RUN_MAX_TOOL_CALLS"] == 8
+    assert snap_data["budget"]["RUN_TIMEOUT_SECONDS"] == 120

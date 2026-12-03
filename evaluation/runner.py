@@ -2,8 +2,10 @@
 
 import argparse
 import hashlib
+import importlib.util
 import inspect
 import json
+import os
 import subprocess
 import time
 from datetime import UTC, datetime
@@ -122,7 +124,7 @@ def verify_freeze_manifest(
     uv_lock_path = ROOT / "uv.lock"
     if not uv_lock_path.is_file():
         raise FileNotFoundError(f"Arquivo uv.lock não encontrado: {uv_lock_path}")
-    actual_uv_hash = hashlib.sha256(uv_lock_path.read_bytes()).hexdigest()
+    actual_uv_hash = hashlib.sha256(uv_lock_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     env_info = freeze.get("environment")
     expected_uv_hash = env_info.get("uv_lock_sha256") if isinstance(env_info, dict) else None
     if not isinstance(expected_uv_hash, str) or expected_uv_hash != actual_uv_hash:
@@ -337,28 +339,14 @@ def resolve_adapter(name: str, **kwargs) -> AgentAdapter:
     """Retorna adaptador registrado ou levanta NotImplementedError quando pendente."""
     if name == "simulation":
         return SimulationAdapter(**kwargs)
-    if name == "hermes":
-        try:
-            from agents.hermes.adapter import HermesAdapter  # type: ignore
-
-            return HermesAdapter(**kwargs)
-        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
-            raise NotImplementedError(
-                "Adaptador 'hermes' ainda não está implementado/instalado nesta branch "
-                "(identidade, versão e endpoint pendentes conforme agents/hermes/README.md). "
-                "Conforme regras (AGENTS.md), não inventamos dependências ou resultados."
-            ) from exc
-    if name == "langgraph":
-        try:
-            from agents.langgraph.adapter import LangGraphAdapter  # type: ignore
-
-            return LangGraphAdapter(**kwargs)
-        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
-            raise NotImplementedError(
-                "Adaptador 'langgraph' ainda não está implementado/instalado nesta branch "
-                "(conforme agents/langgraph/README.md). Conforme regras operacionais (AGENTS.md), "
-                "não inventamos dependências ou resultados."
-            ) from exc
+    if name in {"hermes", "langgraph"}:
+        # No backend v0.2 as ferramentas exigem a reserva de um run; chamar o adaptador
+        # daqui não funcionaria nem aplicaria os limites comuns aos dois executores.
+        raise NotImplementedError(
+            f"O adaptador '{name}' roda pelo worker, não por este runner. Use "
+            "scripts.benchmark_batch, agents.worker e scripts.collect_runs "
+            "(docs/04-operacoes/benchmark-pareado.md)."
+        )
     raise ValueError(f"Adaptador desconhecido: {name!r}")
 
 
@@ -589,25 +577,33 @@ def check_final_freeze_readiness(
         else 0
     )
 
-    hermes_installed = False
-    try:
-        resolve_adapter("hermes")
-        hermes_installed = True
-    except Exception:
-        hermes_installed = False
-
-    langgraph_installed = False
-    try:
-        resolve_adapter("langgraph")
-        langgraph_installed = True
-    except Exception:
-        langgraph_installed = False
+    hermes_installed = importlib.util.find_spec("agents.hermes.adapter") is not None
+    langgraph_installed = (
+        importlib.util.find_spec("agents.langgraph.adapter") is not None
+        and importlib.util.find_spec("agents.langgraph.bridge") is not None
+    )
+    protocol_installed = importlib.util.find_spec("agents.protocol") is not None
 
     pending_branches: list[str] = []
     if not hermes_installed:
         pending_branches.append("origin/team/hermes")
     if not langgraph_installed:
-        pending_branches.append("origin/task/langgraph-grafo")
+        pending_branches.append("origin/task/langgraph-pr-main")
+
+    llm_configured = bool(os.getenv("LLM_API_KEY") or os.getenv("OPENROUTER_API_KEY"))
+    external_blockers: list[str] = []
+    if not llm_configured:
+        external_blockers.append(
+            "LLM_API_KEY/OPENROUTER_API_KEY ausente para execução paga (ADR 003)"
+        )
+    external_blockers.append(
+        "Merge do PR #17 (task/evaluation-pr-main) na branch main necessário para consolidar "
+        "commit único antes do frozen_final (PR #18 já integrado em origin/main ce0da32)"
+    )
+    external_blockers.append(
+        "Busca vetorial/RAG SEI (PR #12) pendente de decisão/integração nas rotas /tools "
+        "(corpus_version atual: synthetic-v1)"
+    )
 
     evaluators_count = len(_EVALUATORS)
     evaluation_framework_ready = (
@@ -630,10 +626,71 @@ def check_final_freeze_readiness(
         "evaluation_framework_100_percent_ready": evaluation_framework_ready,
         "hermes_adapter_in_current_branch": hermes_installed,
         "langgraph_adapter_in_current_branch": langgraph_installed,
+        "shared_protocol_in_current_branch": protocol_installed,
+        "llm_api_key_configured": llm_configured,
         "ready_for_final_freeze_on_main": (
-            evaluation_framework_ready and hermes_installed and langgraph_installed
+            evaluation_framework_ready
+            and hermes_installed
+            and langgraph_installed
+            and protocol_installed
         ),
         "pending_merge_branches_for_main": pending_branches,
+        "external_blockers_for_official_collection": external_blockers,
+    }
+
+
+def build_final_freeze_candidate(
+    manifest_path: Path = ROOT / "evaluation" / "freeze_manifest.json",
+    *,
+    corpus_version: str = "synthetic-v1",
+    model_endpoint: str = "openrouter_adr003_pending_private_key",
+    run_max_tool_calls: int = 8,
+    run_timeout_seconds: int = 120,
+) -> dict:
+    """Gera snapshot auditável com todos os hashes atuais para revisão do freeze final."""
+    commit, dirty = repository_state()
+    readiness = check_final_freeze_readiness(manifest_path)
+
+    uv_hash = hashlib.sha256((ROOT / "uv.lock").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    tasks_hash = hashlib.sha256(TASKS_PATH.read_bytes()).hexdigest()
+    ext_hash = (
+        hashlib.sha256(EXTENDED_TASKS_PATH.read_bytes()).hexdigest()
+        if EXTENDED_TASKS_PATH.is_file()
+        else None
+    )
+
+    prompt_sha = None
+    try:
+        from agents.protocol import SYSTEM_PROMPT  # type: ignore
+
+        prompt_sha = hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()
+    except (ImportError, ModuleNotFoundError, AttributeError):
+        pass
+
+    return {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "candidate_status": (
+            "ready_for_coordination_signoff"
+            if readiness["ready_for_final_freeze_on_main"] and not dirty
+            else "pending_integration_or_clean_commit"
+        ),
+        "code_commit": commit,
+        "working_tree_dirty": dirty,
+        "uv_lock_sha256": uv_hash,
+        "tasks_file_sha256": tasks_hash,
+        "tasks_extended_file_sha256": ext_hash,
+        "catalog_version": compute_tool_catalog_sha256(),
+        "protocol_prompt_sha256": prompt_sha,
+        "corpus_version": corpus_version,
+        "model_endpoint": model_endpoint,
+        "budget": {
+            "RUN_MAX_TOOL_CALLS": run_max_tool_calls,
+            "RUN_TIMEOUT_SECONDS": run_timeout_seconds,
+            "repetitions_per_task": 5,
+            "temperature": 0.0,
+            "seed": 42,
+        },
+        "readiness": readiness,
     }
 
 
@@ -752,6 +809,14 @@ def main(argv: list[str] | None = None) -> None:
         help="Audita prontidão técnica para promoção do manifesto a frozen_final",
     )
     parser.add_argument(
+        "--prepare-final-freeze",
+        nargs="?",
+        const="freeze_candidate.json",
+        default=None,
+        type=str,
+        help="Gera snapshot auditável pré-freeze (sem sobrescrever o manifesto oficial)",
+    )
+    parser.add_argument(
         "--repetitions",
         type=int,
         default=None,
@@ -825,6 +890,19 @@ def main(argv: list[str] | None = None) -> None:
     if args.check_final_freeze_readiness:
         readiness = check_final_freeze_readiness()
         print(json.dumps(readiness, ensure_ascii=False, indent=2))
+        return
+
+    if args.prepare_final_freeze is not None:
+        candidate = build_final_freeze_candidate()
+        out_path = Path(args.prepare_final_freeze)
+        if not out_path.is_absolute() and str(out_path.parent) == ".":
+            out_path = args.results_dir / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps(candidate, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"Snapshot pré-freeze exportado: {out_path}")
         return
 
     if args.verify_freeze:

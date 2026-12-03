@@ -1,9 +1,48 @@
-# LangGraph — integração planejada
+# LangGraph
 
-LangGraph ainda não é dependência instalada. Versão será escolhida/registrada antes da implementação real. A interface comum está em [AgentAdapter/ToolClient](../interface.py).
+Executor experimental por grafo de estados, comparável ao Hermes, sobre o backend v0.2.
 
-Ciclo previsto: tarefa e estado chegam ao modelo; o modelo pode solicitar uma ou mais ferramentas; o adaptador valida o nome e envia a chamada ao backend; o resultado/erro retorna ao estado e ao modelo; o próximo passo pode ser outra chamada ou encerramento. Limites de chamadas, tempo e tokens devem interromper execução com motivo registrado.
+## No benchmark
 
-Nós/arestas controlam transições; não fixam uma sequência de ferramentas que já solucione o benchmark. Estado, mensagens, tratamento de erro e checkpoints precisam ser definidos para permitir comparação com Hermes. Não há inferência, persistência de checkpoint ou agente completo hoje.
+```sh
+uv run --locked python -m agents.worker --executor langgraph --adapter agents.langgraph.bridge:adapter
+```
 
-Com API populada em execução: `uv run --locked python -m agents.smoke --adapter langgraph`. Isso testa apenas HTTP. [Guia da equipe](../../docs/03-equipes/langgraph.md) e [quickstart oficial consultado](https://docs.langchain.com/oss/python/langgraph/quickstart).
+[Passo a passo e condições comuns](../../docs/04-operacoes/benchmark-pareado.md). O prompt,
+o catálogo de 6 ferramentas e os parâmetros do modelo são os mesmos do Hermes. Limite de
+ferramentas e prazo são impostos pelo servidor. Falha ou limite estourado encerram o run
+como `failed`, como no Hermes. O worker usa HTTPX assíncrono; o grafo é síncrono e passa
+pela `RunBridge`.
+
+## Fluxo
+
+```mermaid
+flowchart LR
+    T["Run reservado"] --> M["ChatModel"]
+    M -->|"pede ferramenta"| TN["ToolNode: catálogo comum"]
+    TN --> TC["Cliente comum"] --> B["Backend"]
+    B --> TN --> M
+    M -->|"JSON inválido"| IC["devolve o erro"] --> M
+    M -->|"resposta"| E(["Resultado + ExperimentRun"])
+    M -->|"limite local"| L["encerra"]
+```
+
+Erros corrigíveis (`validation_error`, `not_found`, `idempotency_conflict`) voltam ao
+modelo. Recusas definitivas (credencial, reserva, orçamento) encerram a execução. As
+chamadas são executadas em sequência. `recursion_limit` acompanha o teto de chamadas.
+
+## Níveis de uso, fora da comparação
+
+`LangGraphAdapter` aceita `assisted` (uma ferramenta e síntese), `chained` (padrão e único
+usado no benchmark) e `resumable` (checkpoint SQLite por `run_id`, via
+`open_persistent_checkpointer`). Fora do worker, `ExecutionLimits` define tetos locais e
+a falha gera um `ExperimentRun` com `status=error`.
+
+Na retomada, a pausa não consome prazo, contadores não são zerados e chamadas
+interrompidas recebem aviso antes da nova instrução. Não há comando para retomar: use
+`continue_run`. Checkpoints guardam conteúdo documental; use somente dados sintéticos.
+`LANGGRAPH_CHECKPOINT_PATH` muda o arquivo.
+
+## Pendências
+
+Validação com modelo real e congelamento da condição experimental.

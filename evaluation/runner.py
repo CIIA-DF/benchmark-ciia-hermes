@@ -171,28 +171,14 @@ def resolve_adapter(name: str, **kwargs) -> AgentAdapter:
     """Retorna adaptador registrado ou levanta NotImplementedError quando pendente."""
     if name == "simulation":
         return SimulationAdapter(**kwargs)
-    if name == "hermes":
-        try:
-            from agents.hermes.adapter import HermesAdapter  # type: ignore
-
-            return HermesAdapter(**kwargs)
-        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
-            raise NotImplementedError(
-                "Adaptador 'hermes' ainda não está implementado/instalado nesta branch "
-                "(identidade, versão e endpoint pendentes conforme agents/hermes/README.md). "
-                "Conforme regras (AGENTS.md), não inventamos dependências ou resultados."
-            ) from exc
-    if name == "langgraph":
-        try:
-            from agents.langgraph.adapter import LangGraphAdapter  # type: ignore
-
-            return LangGraphAdapter(**kwargs)
-        except (ImportError, ModuleNotFoundError, AttributeError) as exc:
-            raise NotImplementedError(
-                "Adaptador 'langgraph' ainda não está implementado/instalado nesta branch "
-                "(conforme agents/langgraph/README.md). Conforme regras operacionais (AGENTS.md), "
-                "não inventamos dependências ou resultados."
-            ) from exc
+    if name in {"hermes", "langgraph"}:
+        # No backend v0.2 as ferramentas exigem a reserva de um run; chamar o adaptador
+        # daqui não funcionaria nem aplicaria os limites comuns aos dois executores.
+        raise NotImplementedError(
+            f"O adaptador '{name}' roda pelo worker, não por este runner. Use "
+            "scripts.benchmark_batch, agents.worker e scripts.collect_runs "
+            "(docs/04-operacoes/benchmark-pareado.md)."
+        )
     raise ValueError(f"Adaptador desconhecido: {name!r}")
 
 

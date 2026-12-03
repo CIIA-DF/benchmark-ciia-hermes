@@ -117,6 +117,7 @@ def summarize_by_executor(runs: list[ExperimentRun]) -> dict[str, dict]:
     for executor, exec_runs in grouped.items():
         verified = [r for r in exec_runs if r.verified_success is not None]
         successes = [r for r in verified if r.verified_success is True]
+        declared = [r for r in exec_runs if r.agent_declared_success is True]
         costs = [r.cost_usd for r in exec_runs if r.cost_usd is not None]
 
         latencies = [r.latency_ms for r in exec_runs]
@@ -168,6 +169,7 @@ def summarize_by_executor(runs: list[ExperimentRun]) -> dict[str, dict]:
             "task_count": len({r.task_id for r in exec_runs}),
             "verified_count": len(verified),
             "success_rate": len(successes) / len(verified) if verified else None,
+            "agent_declared_success_rate": len(declared) / len(exec_runs) if exec_runs else None,
             "mean_latency_ms": mean_lat,
             "std_latency_ms": std_lat,
             "mean_steps": mean_steps,
@@ -191,6 +193,8 @@ def summarize_by_executor(runs: list[ExperimentRun]) -> dict[str, dict]:
                 "total": int(sum(tot_toks)) if tot_toks else None,
             },
             "mean_cost_usd": sum(costs) / len(costs) if costs else None,
+            "total_cost_usd": sum(costs) if costs else None,
+            "cost_count": len(costs),
             "ctce_usd": ctce,
             "composite_scores": composite_scores,
         }

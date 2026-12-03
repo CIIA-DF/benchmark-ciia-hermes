@@ -81,8 +81,10 @@ def parse_canonical_v2_record(raw: str | dict[str, Any]) -> dict[str, Any]:
 def _attempt_succeeded(attempt: dict[str, Any]) -> bool:
     """Determina se uma tentativa física teve efeito/sucesso confirmado no servidor."""
     http_status = attempt.get("http_status")
-    if isinstance(http_status, int) and 200 <= http_status < 300:
-        return True
+    if isinstance(http_status, int) and not isinstance(http_status, bool):
+        if 200 <= http_status < 300:
+            return True
+        return False
     if attempt.get("response_state") in ("prepared", "completed") and not attempt.get("code"):
         return True
     phases = attempt.get("phases") or []
@@ -332,7 +334,25 @@ def canonical_v2_to_experiment_run(
         evaluator=evaluator,
     )
 
-    if (
+    observed_status = str(observed.get("status") or "unknown").strip().lower()
+    if run.executor != "simulation" and observed_status not in ("succeeded", "completed"):
+        updated_params = dict(run.parameters)
+        updated_params["evaluation_notes"] = (
+            f"Execução não concluída no servidor (observed.status={observed_status}): "
+            "sucesso verificado forçado para False independentemente de content.answer."
+        )
+        run = run.model_copy(
+            update={
+                "verified_success": False,
+                "evaluator": (
+                    run.evaluator
+                    if (run.verified_success is False and run.evaluator)
+                    else "observed-status-check"
+                ),
+                "parameters": updated_params,
+            }
+        )
+    elif (
         run.verified_success is None
         and evaluate_if_content
         and isinstance(answer_text, str)

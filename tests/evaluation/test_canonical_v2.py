@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from evaluation.canonical_v2 import (
+    _attempt_succeeded,
     canonical_v2_to_experiment_run,
     compute_canonical_v2_indicators,
     load_canonical_v2_jsonl,
@@ -307,3 +308,99 @@ def test_load_canonical_jsonl_and_metrics_cli_integration(tmp_path: Path, capsys
     assert cli_output["success_rate"] == 1.0
     assert "canonical_v2_indicators" in cli_output
     assert cli_output["canonical_v2_indicators"]["global"]["physical_attempts_total"] == 6
+
+
+@pytest.mark.parametrize("obs_status", ["failed", "timed_out"])
+def test_canonical_v2_forces_verified_false_when_observed_status_not_completed(obs_status: str):
+    rec = _build_canonical_v2_record(executor="langgraph", task_id="DEV-001")
+    rec["observed"]["status"] = obs_status
+    rec["observed"]["error_code"] = "adapter_error"
+    rec["declared"]["experiment"]["agent_declared_success"] = True
+    # Mesmo se evaluated pré-carregado tiver True indevidamente, status observado prevalece
+    rec["evaluated"] = {"verified_success": True, "evaluator": "bogus"}
+
+    run = canonical_v2_to_experiment_run(rec)
+
+    assert run.agent_declared_success is True
+    assert run.verified_success is False
+    assert run.evaluator == "observed-status-check"
+    assert obs_status in str(run.parameters.get("evaluation_notes", ""))
+
+    # Para executor simulation, continua preservando verified_success=None
+    sim_rec = _build_canonical_v2_record(executor="simulation", task_id="DEV-001")
+    sim_rec["observed"]["status"] = obs_status
+    sim_run = canonical_v2_to_experiment_run(sim_rec)
+    assert sim_run.verified_success is None
+
+
+def test_attempt_succeeded_rejects_non_2xx_http_status_before_response_state_fallback():
+    assert (
+        _attempt_succeeded(
+            {
+                "http_status": 500,
+                "response_state": "prepared",
+                "code": None,
+                "phases": [{"phase": "completed"}],
+            }
+        )
+        is False
+    )
+    assert (
+        _attempt_succeeded(
+            {
+                "http_status": 422,
+                "response_state": "prepared",
+                "code": None,
+            }
+        )
+        is False
+    )
+    assert (
+        _attempt_succeeded(
+            {
+                "http_status": 200,
+                "response_state": "prepared",
+                "code": None,
+            }
+        )
+        is True
+    )
+    assert (
+        _attempt_succeeded(
+            {
+                "http_status": None,
+                "response_state": "completed",
+                "code": None,
+            }
+        )
+        is True
+    )
+
+    rec = _build_canonical_v2_record(executor="hermes", task_id="DEV-001")
+    rec["observed"]["physical_attempts"] = [
+        {
+            "attempt_id": str(uuid4()),
+            "tool_call_id": "call-1",
+            "tool": "consultar_processo",
+            "started_at": 1000.1,
+            "finished_at": 1000.2,
+            "http_status": 500,
+            "response_state": "prepared",
+            "code": None,
+            "phases": [{"phase": "started"}],
+        },
+        {
+            "attempt_id": str(uuid4()),
+            "tool_call_id": "call-2",
+            "tool": "ler_documento",
+            "started_at": 1000.3,
+            "finished_at": 1000.4,
+            "http_status": 200,
+            "response_state": "completed",
+            "code": None,
+            "phases": [{"phase": "completed"}],
+        },
+    ]
+    run = canonical_v2_to_experiment_run(rec)
+    statuses = {c.tool_call_id: c.status for c in run.tool_calls}
+    assert statuses == {"call-1": "error", "call-2": "ok"}

@@ -44,16 +44,17 @@ def _build_canonical_v2_record(
     }
     observed_artifacts = []
     if with_artifact:
+        art_id = "00000000-0000-4000-8000-0000000000a1"
         observed_artifacts.append(
             {
-                "artifact_id": "ART-001",
+                "artifact_id": art_id,
                 "run_id": run_id,
                 "tool": "registrar_pendencia",
                 "idempotency_key": "idem-001",
                 "input_sha256": "a" * 64,
                 "receipt": {
                     **ctx,
-                    "artifact_id": "ART-001",
+                    "artifact_id": art_id,
                     "persisted_at": datetime.now(UTC).isoformat(),
                     "content_sha256": "b" * 64,
                     "replayed": False,
@@ -62,7 +63,9 @@ def _build_canonical_v2_record(
         )
 
     decl_artifacts = (
-        ["ART-FAKE"] if declared_fake_artifact else (["ART-001"] if with_artifact else [])
+        ["ART-FAKE"]
+        if declared_fake_artifact
+        else (["00000000-0000-4000-8000-0000000000a1"] if with_artifact else [])
     )
 
     record = {

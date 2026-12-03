@@ -11,7 +11,7 @@
     },
     "environment": {
       "python_version": ">=3.12,<3.13",
-      "uv_lock_sha256": "1b4351948d19b621fdbd0c4ab4004e72379dde99c76cc803b42be66f698afab0",
+      "uv_lock_sha256": "c716326acfead3cfcaf2bcf373636d7d6b16123645d0178339ac784f255717ca",
       "relevant_dependencies": {
         "fastapi": "0.142.0",
         "httpx": "0.28.1",

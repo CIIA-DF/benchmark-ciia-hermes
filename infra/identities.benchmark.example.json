@@ -1,0 +1,18 @@
+[
+  {
+    "principal_id": "hermes-worker",
+    "token_env": "HERMES_WORKER_TOKEN",
+    "role": "worker",
+    "executor": "hermes",
+    "can_write": true,
+    "grants": [{ "process_id": "PROC-DEMO-001", "corpus_version": "synthetic-v1" }]
+  },
+  {
+    "principal_id": "langgraph-worker",
+    "token_env": "LANGGRAPH_WORKER_TOKEN",
+    "role": "worker",
+    "executor": "langgraph",
+    "can_write": true,
+    "grants": [{ "process_id": "PROC-DEMO-001", "corpus_version": "synthetic-v1" }]
+  }
+]

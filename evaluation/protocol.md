@@ -57,6 +57,7 @@ Para assegurar validade científica externa e evitar contaminação do benchmark
 
 ## 4. Desenho Experimental e Quantidade de Repetições
 
+Escrita exige conferir banco/artefato por leitor independente e comparar conteúdo/hash/ID. Recibo HTTP ou alegação do agente sozinhos não bastam. Na implementação local v0.2, escritas e o envelope ExperimentRun são persistidos pelo backend. A validação técnica não substitui conferência independente nem representa coleta científica com agentes reais.
 ### 4.1. Repetições Pareadas
 - **Número de repetições:** $N = 5$ rodadas pareadas por modelo e por tarefa.
 - **Unidade de análise primária:** O par `(Hermes, LangGraph)` avaliado sobre a mesma tarefa $T_i$ e mesma repetição $k \in \{1, 2, 3, 4, 5\}$.

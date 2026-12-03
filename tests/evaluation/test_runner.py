@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import sys
 from datetime import UTC, datetime
@@ -444,17 +443,9 @@ def test_resolve_adapter_simulation_and_missing_real_adapters(monkeypatch):
     assert run.executor == "simulation"
     assert run.run_id == ctx.run_id
 
-    for name, module_name in (
-        ("hermes", "agents.hermes.adapter"),
-        ("langgraph", "agents.langgraph.adapter"),
-    ):
-        if importlib.util.find_spec(module_name) is not None:
-            real_adapter = resolve_adapter(name)
-            assert callable(getattr(real_adapter, "run", None))
-        with monkeypatch.context() as m:
-            m.setitem(sys.modules, module_name, None)
-            with pytest.raises(NotImplementedError, match=name):
-                resolve_adapter(name)
+    for name in ("hermes", "langgraph"):
+        with pytest.raises(NotImplementedError, match=name):
+            resolve_adapter(name)
 
     with pytest.raises(ValueError, match="desconhecido"):
         resolve_adapter("inexistente")

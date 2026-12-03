@@ -24,12 +24,16 @@ from evaluation.rubric import (
     prepare_blind_packet,
 )
 from evaluation.runner import (
+    ROOT,
     SimulationAdapter,
     build_tool_context,
+    execute_adapter_run,
     load_tasks,
     resolve_adapter,
+    resolve_cache_mode,
     run_paired_adapters,
     run_simulation,
+    verify_freeze_manifest,
 )
 from evaluation.runner import (
     main as runner_main,
@@ -713,3 +717,429 @@ def test_summarize_by_difficulty(tmp_path):
     assert "media" in diff_summary["hermes"]
     assert diff_summary["hermes"]["baixa"]["success_rate"] == 1.0
     assert diff_summary["hermes"]["media"]["success_rate"] == 0.0
+
+
+def test_resolve_cache_mode():
+    assert resolve_cache_mode("auto", 1) == "cold"
+    assert resolve_cache_mode("auto", 2) == "warm"
+    assert resolve_cache_mode("auto", 5) == "warm"
+    assert resolve_cache_mode("cold", 1) == "cold"
+    assert resolve_cache_mode("cold", 3) == "cold"
+    assert resolve_cache_mode("warm", 1) == "warm"
+    assert resolve_cache_mode("warm", 2) == "warm"
+
+    with pytest.raises(ValueError, match="Modo de cache inválido"):
+        resolve_cache_mode("invalid", 1)
+
+    with pytest.raises(ValueError, match="repetição"):
+        resolve_cache_mode("auto", 0)
+
+
+def test_run_simulation_and_paired_adapters_record_cache_mode(tmp_path, monkeypatch):
+    task = {
+        "task_id": "DEV-001",
+        "split": "development",
+        "corpus_version": "synthetic-v1",
+        "requirements_version": "demo-v1",
+        "process_id": "PROC-DEMO-001",
+        "prompt": "Consultar a previsão.",
+    }
+    tasks_path = tmp_path / "tasks.json"
+    tasks_path.write_text(json.dumps([task]), encoding="utf-8")
+    monkeypatch.setattr("evaluation.runner.TASKS_PATH", tasks_path)
+    monkeypatch.setattr("evaluation.runner.repository_state", lambda: ("abc123", False))
+
+    auto_paths = run_simulation("development", 3, tmp_path / "sim_auto", cache_mode="auto")
+    auto_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in auto_paths
+    ]
+    assert {r.repetition: r.parameters["cache_mode"] for r in auto_records} == {
+        1: "cold",
+        2: "warm",
+        3: "warm",
+    }
+
+    cold_paths = run_simulation("development", 2, tmp_path / "sim_cold", cache_mode="cold")
+    cold_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in cold_paths
+    ]
+    assert all(r.parameters["cache_mode"] == "cold" for r in cold_records)
+
+    class SimpleAdapter:
+        def __init__(self, executor: str):
+            self.executor = executor
+
+        def run(self, prompt: str, context: ToolContext, **kwargs) -> ExperimentRun:
+            return _make_run(
+                executor=self.executor,
+                repetition=kwargs.get("repetition", 1),
+            )
+
+    paired_paths = run_paired_adapters(
+        [task],
+        {"hermes": SimpleAdapter("hermes"), "langgraph": SimpleAdapter("langgraph")},
+        repetitions=2,
+        results_dir=tmp_path / "paired_auto",
+        cache_mode="auto",
+    )
+    assert len(paired_paths) == 4
+    paired_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in paired_paths
+    ]
+    assert [r.parameters["cache_mode"] for r in paired_records if r.repetition == 1] == [
+        "cold",
+        "cold",
+    ]
+    assert [r.parameters["cache_mode"] for r in paired_records if r.repetition == 2] == [
+        "warm",
+        "warm",
+    ]
+
+    warm_paired_paths = run_paired_adapters(
+        [task],
+        {"hermes": SimpleAdapter("hermes"), "langgraph": SimpleAdapter("langgraph")},
+        repetitions=1,
+        results_dir=tmp_path / "paired_warm",
+        cache_mode="warm",
+    )
+    warm_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in warm_paired_paths
+    ]
+    assert [r.parameters["cache_mode"] for r in warm_records] == ["warm", "warm"]
+
+    sim_adapter = SimulationAdapter(commit="abc123", working_tree_dirty=False)
+    ctx = build_tool_context(task)
+    assert sim_adapter.run("Prompt", ctx, repetition=1).parameters["cache_mode"] == "cold"
+    assert sim_adapter.run("Prompt", ctx, repetition=2).parameters["cache_mode"] == "warm"
+    assert (
+        sim_adapter.run("Prompt", ctx, repetition=1, cache_mode="warm").parameters["cache_mode"]
+        == "warm"
+    )
+
+
+def test_execute_adapter_run_and_paired_continue_on_error(tmp_path, monkeypatch):
+    monkeypatch.setattr("evaluation.runner.repository_state", lambda: ("deadbeef", False))
+
+    class BrokenHermesAdapter:
+        def run(self, task: str, context: ToolContext, **kwargs) -> ExperimentRun:
+            raise RuntimeError("timeout no endpoint LLM")
+
+    class GenericBrokenAdapter:
+        def run(self, task: str, context: ToolContext) -> ExperimentRun:
+            raise RuntimeError("falha genérica")
+
+    ctx = build_tool_context(
+        {
+            "process_id": "PROC-DEMO-001",
+            "corpus_version": "synthetic-v1",
+            "requirements_version": "demo-v1",
+        }
+    )
+
+    with pytest.raises(RuntimeError, match="timeout no endpoint LLM"):
+        execute_adapter_run(
+            adapter=BrokenHermesAdapter(),
+            prompt="Consultar processo",
+            context=ctx,
+            task_id="DEV-001",
+            split="development",
+            repetition=1,
+            continue_on_error=False,
+        )
+
+    err_run = execute_adapter_run(
+        adapter=BrokenHermesAdapter(),
+        prompt="Consultar processo",
+        context=ctx,
+        task_id="DEV-001",
+        split="development",
+        repetition=1,
+        cache_mode="auto",
+        continue_on_error=True,
+    )
+    validated = ExperimentRun.model_validate_json(err_run.model_dump_json())
+    assert validated.executor == "hermes"
+    assert validated.adapter_version == "hermes-error"
+    assert validated.model == "error"
+    assert validated.endpoint_id == "local-hermes"
+    assert validated.verified_success is False
+    assert validated.agent_declared_success is False
+    assert validated.evaluator == "runner-error-handler"
+    assert validated.parameters["status"] == "error"
+    assert validated.parameters["error_type"] == "RuntimeError"
+    assert "timeout no endpoint LLM" in str(validated.parameters["error"])
+    assert validated.parameters["cache_mode"] == "cold"
+    assert validated.latency_ms >= 0.0
+
+    fallback_err = execute_adapter_run(
+        adapter=GenericBrokenAdapter(),
+        prompt="Consultar processo",
+        context=ctx,
+        task_id="DEV-001",
+        split="development",
+        repetition=2,
+        continue_on_error=True,
+    )
+    assert fallback_err.executor == "simulation"
+    assert fallback_err.parameters["cache_mode"] == "warm"
+
+    tasks = [
+        {
+            "task_id": "DEV-001",
+            "split": "development",
+            "corpus_version": "synthetic-v1",
+            "requirements_version": "demo-v1",
+            "process_id": "PROC-DEMO-001",
+            "prompt": "Prompt de resiliência",
+        }
+    ]
+    paired_paths = run_paired_adapters(
+        tasks,
+        {
+            "hermes": GenericBrokenAdapter(),
+            "langgraph": SimulationAdapter(
+                executor_name="langgraph", commit="deadbeef", working_tree_dirty=False
+            ),
+        },
+        repetitions=2,
+        results_dir=tmp_path / "paired_resilient",
+        cache_mode="auto",
+        continue_on_error=True,
+    )
+    assert len(paired_paths) == 4
+    paired_runs = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in paired_paths
+    ]
+    hermes_errors = [r for r in paired_runs if r.executor == "hermes"]
+    assert len(hermes_errors) == 2
+    assert all(r.verified_success is False for r in hermes_errors)
+    assert all(r.parameters["status"] == "error" for r in hermes_errors)
+    assert all(r.evaluator == "runner-error-handler" for r in hermes_errors)
+    assert {r.repetition: r.parameters["cache_mode"] for r in hermes_errors} == {
+        1: "cold",
+        2: "warm",
+    }
+    sim_runs = [r for r in paired_runs if r.executor == "simulation"]
+    assert len(sim_runs) == 2
+    assert {r.repetition: r.parameters["cache_mode"] for r in sim_runs} == {
+        1: "cold",
+        2: "warm",
+    }
+
+
+def test_verify_freeze_manifest_success_and_hash_mismatches(tmp_path):
+    freeze = verify_freeze_manifest()
+    assert freeze["status"] == "frozen_pilot"
+    assert "environment" in freeze
+
+    with pytest.raises(FileNotFoundError):
+        verify_freeze_manifest(tmp_path / "inexistente.json")
+
+    base_manifest = json.loads(
+        (ROOT / "evaluation" / "freeze_manifest.json").read_text(encoding="utf-8")
+    )
+
+    bad_uv = json.loads(json.dumps(base_manifest))
+    bad_uv["methodological_freeze"]["environment"]["uv_lock_sha256"] = "0" * 64
+    bad_uv_path = tmp_path / "freeze_bad_uv.json"
+    bad_uv_path.write_text(json.dumps(bad_uv), encoding="utf-8")
+    with pytest.raises(ValueError, match="uv_lock_sha256"):
+        verify_freeze_manifest(bad_uv_path)
+
+    bad_tasks = json.loads(json.dumps(base_manifest))
+    bad_tasks["methodological_freeze"]["tasks"]["dev_set"]["tasks_file_sha256"] = "f" * 64
+    bad_tasks_path = tmp_path / "freeze_bad_tasks.json"
+    bad_tasks_path.write_text(json.dumps(bad_tasks), encoding="utf-8")
+    with pytest.raises(ValueError, match="tasks_file_sha256"):
+        verify_freeze_manifest(bad_tasks_path)
+
+
+def test_runner_cli_flags_batch_paired_runs_cache_mode_and_verify_freeze(
+    tmp_path, capsys, monkeypatch
+):
+    sim_dir = tmp_path / "cli_sim_warm"
+    runner_main(
+        [
+            "--adapter",
+            "simulation",
+            "--runs",
+            "2",
+            "--cache-mode",
+            "warm",
+            "--task-ids",
+            "DEV-001",
+            "--verify-freeze",
+            "--results-dir",
+            str(sim_dir),
+        ]
+    )
+    out_sim = capsys.readouterr().out
+    assert "Manifesto de congelamento validado" in out_sim
+    sim_files = list(sim_dir.glob("*.json"))
+    assert len(sim_files) == 2
+    sim_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in sim_files
+    ]
+    assert all(r.parameters["cache_mode"] == "warm" for r in sim_records)
+
+    with monkeypatch.context() as m:
+        m.setitem(sys.modules, "agents.langgraph.adapter", None)
+        runner_main(["--batch-paired", "--runs", "1", "--task-ids", "DEV-001"])
+    out_blocked = capsys.readouterr().out
+    assert "BLOQUEIO NA EXECUÇÃO PAREADA" in out_blocked
+
+    class FailingCliHermes:
+        def run(self, task: str, context: ToolContext, **kwargs) -> ExperimentRun:
+            raise RuntimeError("falha cli")
+
+    def fake_resolve(name: str, **kwargs):
+        if name == "hermes":
+            return FailingCliHermes()
+        if name == "langgraph":
+            return SimulationAdapter(
+                executor_name="langgraph", commit="cli123", working_tree_dirty=False
+            )
+        raise ValueError(name)
+
+    monkeypatch.setattr("evaluation.runner.resolve_adapter", fake_resolve)
+    monkeypatch.setattr("evaluation.runner.repository_state", lambda: ("cli123", False))
+
+    paired_dir = tmp_path / "cli_batch_paired"
+    runner_main(
+        [
+            "--adapter",
+            "simulation",
+            "--batch-paired",
+            "--runs",
+            "2",
+            "--cache-mode",
+            "auto",
+            "--continue-on-error",
+            "--task-ids",
+            "DEV-001",
+            "--results-dir",
+            str(paired_dir),
+        ]
+    )
+    out_paired = capsys.readouterr().out
+    assert "execuções pareadas" in out_paired
+    paired_files = list(paired_dir.glob("*.json"))
+    assert len(paired_files) == 4
+    paired_records = [
+        ExperimentRun.model_validate_json(p.read_text(encoding="utf-8")) for p in paired_files
+    ]
+    hermes_recs = [r for r in paired_records if r.executor == "hermes"]
+    assert len(hermes_recs) == 2
+    assert all(r.parameters["status"] == "error" for r in hermes_recs)
+    assert all(r.evaluator == "runner-error-handler" for r in hermes_recs)
+    assert {r.repetition: r.parameters["cache_mode"] for r in hermes_recs} == {
+        1: "cold",
+        2: "warm",
+    }
+
+    tampered_tasks = tmp_path / "tampered_tasks.json"
+    tampered_tasks.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr("evaluation.runner.TASKS_PATH", tampered_tasks)
+    with pytest.raises(ValueError, match="tasks_file_sha256"):
+        runner_main(["--verify-freeze", "--adapter", "simulation"])
+
+
+def test_run_bridge_sink_p10_catalog_version_and_final_freeze_readiness(tmp_path, capsys):
+    from evaluation.runner import (
+        EXTENDED_TASKS_PATH,
+        InMemoryExperimentSink,
+        check_final_freeze_readiness,
+        compute_tool_catalog_sha256,
+    )
+
+    cat_sha = compute_tool_catalog_sha256()
+    assert len(cat_sha) == 64
+
+    sink = InMemoryExperimentSink()
+    tasks = load_tasks(EXTENDED_TASKS_PATH, "development", task_ids=["DEV-016"])
+    assert len(tasks) == 1
+    ctx = build_tool_context(tasks[0])
+
+    class FakeRunBridgeAdapter:
+        def __init__(self):
+            self.tool_client = type("FakeClient", (), {"unobserved": ["u1", "u2"]})()
+
+        def run_with_result(self, task: str, context: ToolContext, **kwargs):
+            from contracts.models import ToolCallRecord
+
+            run = ExperimentRun(
+                **context.model_dump(),
+                task_id=kwargs.get("task_id", "DEV-016"),
+                split="development",
+                executor="hermes",
+                repetition=kwargs.get("repetition", 1),
+                code_commit="bridge123",
+                harness_version="0.2.0",
+                adapter_version="hermes-bridge-0.2.0",
+                model="openai/gpt-4o-mini",
+                endpoint_id="openrouter",
+                prompt_sha256="a" * 64,
+                parameters={},
+                started_at=datetime.now(UTC),
+                latency_ms=420.0,
+                tool_calls=[
+                    ToolCallRecord(
+                        tool_call_id="tc-write-1",
+                        tool="registrar_pendencia",
+                        duration_ms=50.0,
+                        status="ok",
+                        artifact_id="ART-16",
+                    )
+                ],
+                agent_declared_success=True,
+                persisted_artifact_ids=["ART-16"],
+                verified_success=None,
+                evaluator=None,
+            )
+            resp = (
+                "Ausência de planilha orçamentária detalhada em DOC-DEMO-001 (página 1 e página 2) "
+                "na exportação parcial. Pendência registrada com recibo ART-16."
+            )
+            return resp, run
+
+    record = execute_adapter_run(
+        adapter=FakeRunBridgeAdapter(),
+        prompt=tasks[0]["prompt"],
+        context=ctx,
+        task_id="DEV-016",
+        split="development",
+        repetition=1,
+        sink=sink,
+    )
+    assert record.verified_success is True
+    assert record.parameters["unobserved_tool_calls"] == 2
+    assert record.parameters["catalog_version"] == cat_sha
+    assert record.parameters["revision"] == 1
+    assert sink.latest(record.run_id) == record
+
+    # P10: unobserved_tool_calls não pode regredir em revisão seguinte
+    regressed = record.model_copy(
+        update={"parameters": {**record.parameters, "unobserved_tool_calls": 1}}
+    )
+    with pytest.raises(ValueError, match="Violação P10"):
+        sink.update(regressed)
+
+    progressed = record.model_copy(
+        update={"parameters": {**record.parameters, "unobserved_tool_calls": 3}}
+    )
+    rev2 = sink.update(progressed)
+    assert rev2.parameters["revision"] == 2
+    assert len(sink.revisions(record.run_id)) == 2
+
+    # Verificação de prontidão para frozen_final via função e CLI
+    readiness = check_final_freeze_readiness()
+    assert readiness["manifest_hashes_valid"] is True
+    assert readiness["dev_set_task_count"] == 15
+    assert readiness["secret_set_task_count"] == 5
+    assert readiness["extended_set_task_count"] == 5
+    assert readiness["deterministic_rubric_evaluators_count"] == 25
+    assert readiness["evaluation_framework_100_percent_ready"] is True
+
+    runner_main(["--check-final-freeze-readiness"])
+    cli_readiness = json.loads(capsys.readouterr().out)
+    assert cli_readiness["evaluation_framework_100_percent_ready"] is True

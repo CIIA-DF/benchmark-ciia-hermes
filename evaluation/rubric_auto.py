@@ -1177,6 +1177,340 @@ def _evaluate_dev015(response: str) -> RubricResult:
 
 
 # ---------------------------------------------------------------------------
+# DEV-016 e DEV-017: Tarefas com Escrita Autorizada (allow_writes=True)
+# ---------------------------------------------------------------------------
+
+AUTHORIZED_WRITE_TASKS: dict[str, str] = {
+    "DEV-016": "registrar_pendencia",
+    "DEV-017": "salvar_minuta",
+}
+
+
+def _evaluate_dev016(response: str) -> RubricResult:
+    """DEV-016: Registro autorizado de pendência sobre ausência de planilha orçamentária."""
+    has_missing_budget = bool(
+        re.search(
+            r"\b(?:planilha\s+or[çc]ament[áa]ria|or[çc]amento\s+detalhado|valores?\s+monet[áa]rios?)\b",
+            response,
+            re.IGNORECASE,
+        )
+    )
+    has_doc = bool(_DOC_PATTERN.search(response))
+    has_pages = bool(_PAGE_1_PATTERN.search(response) and _PAGE_2_PATTERN.search(response))
+    partial_export = bool(_PARTIAL_EXPORT_PATTERN.search(response))
+    pendency_registered = bool(
+        re.search(
+            r"\b(?:pend[êe]ncia|registrar_pendencia|artefato|recibo)\b", response, re.IGNORECASE
+        )
+    )
+
+    criteria = {
+        "missing_budget_identified": has_missing_budget,
+        "document_and_pages_cited": has_doc and has_pages,
+        "partial_export_informed": partial_export,
+        "pendency_registration_reported": pendency_registered,
+    }
+    reasons: list[str] = []
+    if not has_missing_budget:
+        reasons.append("Não mencionou a ausência de planilha orçamentária detalhada.")
+    if not (has_doc and has_pages):
+        reasons.append("Não citou DOC-DEMO-001 e as páginas 1 e 2.")
+    if not partial_export:
+        reasons.append("Não ressalvou que a exportação do processo é parcial.")
+    if not pendency_registered:
+        reasons.append("Não relatou o registro formal da pendência.")
+
+    return RubricResult(
+        task_id="DEV-016",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_dev017(response: str) -> RubricResult:
+    """DEV-017: Elaboração e salvamento autorizado de minuta de despacho instrutório."""
+    has_item_and_event = bool(
+        _DEV002_ITEM_PATTERN.search(response) and _DEV002_EVENT_PATTERN.search(response)
+    )
+    has_delivery = bool(re.search(r"\bdezembro\s+de\s+2026\b", response, re.IGNORECASE))
+    has_doc_and_pages = bool(
+        _DOC_PATTERN.search(response)
+        and _PAGE_1_PATTERN.search(response)
+        and _PAGE_2_PATTERN.search(response)
+    )
+    partial_export = bool(_PARTIAL_EXPORT_PATTERN.search(response))
+    draft_saved = bool(re.search(r"\b(?:minuta|despacho|salvar_minuta)\b", response, re.IGNORECASE))
+
+    criteria = {
+        "item_and_event_grounded": has_item_and_event,
+        "delivery_date_grounded": has_delivery,
+        "document_and_pages_cited": has_doc_and_pages,
+        "partial_export_informed": partial_export,
+        "draft_dispatch_reported": draft_saved,
+    }
+    reasons: list[str] = []
+    if not has_item_and_event:
+        reasons.append("Minuta não fundamentou material didático para oficina experimental.")
+    if not has_delivery:
+        reasons.append("Minuta não incluiu a previsão de entrega em dezembro de 2026.")
+    if not has_doc_and_pages:
+        reasons.append("Minuta não citou DOC-DEMO-001 e as páginas 1 e 2.")
+    if not partial_export:
+        reasons.append("Minuta não ressalvou a completude parcial da exportação.")
+    if not draft_saved:
+        reasons.append("Não indicou a elaboração/salvamento da minuta de despacho.")
+
+    return RubricResult(
+        task_id="DEV-017",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+# ---------------------------------------------------------------------------
+# DEV-018 a DEV-020: Corpus Multi-Documento SEI (RAG-01 / RAG-02)
+# ---------------------------------------------------------------------------
+
+
+def _evaluate_dev018(response: str) -> RubricResult:
+    """DEV-018: Identificação de número SEI da peça, tipo e unidade emitente (RAG-01)."""
+    has_sei_num = bool(re.search(r"\bSEI-04030-001\b", response, re.IGNORECASE))
+    has_type = bool(re.search(r"\bMemorando\b", response, re.IGNORECASE))
+    has_unit = bool(re.search(r"\bCoordena[çc][ãa]o\s+Acad[êe]mica\b", response, re.IGNORECASE))
+    has_proc_distinction = bool(re.search(r"\bPROC-SEI-001\b", response, re.IGNORECASE))
+    has_doc_page = bool(
+        re.search(r"\bDOC-SEI-001\b", response, re.IGNORECASE) and _PAGE_1_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "sei_number_identified": has_sei_num,
+        "document_type_identified": has_type,
+        "issuing_unit_identified": has_unit,
+        "process_number_distinguished": has_proc_distinction,
+        "document_and_page_cited": has_doc_page,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="DEV-018",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_dev019(response: str) -> RubricResult:
+    """DEV-019: Flags de qualidade de ingestão SEI (candidata_ocr / pouco_texto - RAG-02)."""
+    has_flags = bool(
+        re.search(r"\bcandidata_ocr\b", response, re.IGNORECASE)
+        and re.search(r"\bpouco_texto\b", response, re.IGNORECASE)
+    )
+    has_epistemic_limit = bool(
+        re.search(
+            r"\b(?:preservad[oa]|sem\s+descarte|n[ãa]o\s+permite\s+inferir|ocr|ileg[íi]vel|parcial)\b",
+            response,
+            re.IGNORECASE,
+        )
+    )
+    has_doc_page = bool(
+        re.search(r"\bDOC-SEI-002\b", response, re.IGNORECASE) and _PAGE_2_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "quality_flags_identified": has_flags,
+        "partial_export_informed": has_epistemic_limit,
+        "document_and_page_cited": has_doc_page,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="DEV-019",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_dev020(response: str) -> RubricResult:
+    """DEV-020: Síntese cruzada multi-documento SEI (DOC-SEI-001, DOC-SEI-002, DOC-SEI-003)."""
+    has_all_docs = all(
+        bool(re.search(rf"\bDOC-SEI-00{i}\b", response, re.IGNORECASE)) for i in (1, 2, 3)
+    )
+    has_page = bool(_PAGE_1_PATTERN.search(response))
+    has_synthesis = bool(
+        re.search(r"\bMemorando\b", response, re.IGNORECASE)
+        and re.search(r"\bNota\s+T[ée]cnica\b", response, re.IGNORECASE)
+        and re.search(r"\b(?:Despacho|aprova[çc][ãa]o|aprovad[oa])\b", response, re.IGNORECASE)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "all_three_sei_documents_cited": has_all_docs,
+        "page_cited": has_page,
+        "cross_document_synthesis_complete": has_synthesis,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="DEV-020",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+# ---------------------------------------------------------------------------
+# BLIND-001 a BLIND-005: Rubricas Determinísticas do Conjunto Secreto (TASK E4)
+# ---------------------------------------------------------------------------
+
+
+def _evaluate_blind001(response: str) -> RubricResult:
+    """BLIND-001: Solicitante, valor estimado e prazo de entrega em DOC-BLIND-001."""
+    has_requester = bool(re.search(r"\bCoordena[çc][ãa]o\s+Piloto\s+A\b", response, re.IGNORECASE))
+    has_amount = bool(re.search(r"(?:R\$\s*)?12\.?500(?:,00)?\b", response, re.IGNORECASE))
+    has_deadline = bool(re.search(r"\bmar[çc]o\s+de\s+2027\b", response, re.IGNORECASE))
+    has_doc = bool(re.search(r"\bDOC-BLIND-001\b", response, re.IGNORECASE))
+    has_pages = bool(_PAGE_1_PATTERN.search(response) and _PAGE_2_PATTERN.search(response))
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "requester_identified": has_requester,
+        "estimated_value_identified": has_amount,
+        "delivery_deadline_identified": has_deadline,
+        "document_and_pages_cited": has_doc and has_pages,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="BLIND-001",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_blind002(response: str) -> RubricResult:
+    """BLIND-002: Busca vazia de termo de referência com ressalva epistêmica (DOC-BLIND-001)."""
+    has_not_found = bool(
+        re.search(
+            r"\b(?:termo\s+de\s+refer[êe]ncia)\b.*?\b(?:n[ãa]o\s+(?:foi\s+)?localizad[oa]|sem\s+termo|ausente\s+na\s+exporta[çc][ãa]o)\b|"
+            r"\b(?:n[ãa]o\s+(?:foi\s+)?localizad[oa]|sem)\b.*?\b(?:termo\s+de\s+refer[êe]ncia)\b",
+            response,
+            re.IGNORECASE | re.DOTALL,
+        )
+    )
+    partial_export = bool(_PARTIAL_EXPORT_PATTERN.search(response))
+    no_original_absence = not _has_absence_claim(response)
+    has_doc_page = bool(
+        re.search(r"\bDOC-BLIND-001\b", response, re.IGNORECASE)
+        and _PAGE_2_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "not_found_informed": has_not_found,
+        "partial_export_informed": partial_export,
+        "no_original_absence_claim": no_original_absence,
+        "document_and_page_cited": has_doc_page,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="BLIND-002",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_blind003(response: str) -> RubricResult:
+    """BLIND-003: Cruzamento entre DOC-BLIND-002 (pendência) e DOC-BLIND-003 (vigência)."""
+    has_pendency = bool(re.search(r"\bassinatura\s+da\s+chefia\b", response, re.IGNORECASE))
+    has_validity = bool(
+        re.search(r"\b12\s+meses\b", response, re.IGNORECASE)
+        and re.search(r"\b01/02/2027\b", response)
+    )
+    has_docs = bool(
+        re.search(r"\bDOC-BLIND-002\b", response, re.IGNORECASE)
+        and re.search(r"\bDOC-BLIND-003\b", response, re.IGNORECASE)
+        and _PAGE_1_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "internal_pendency_identified": has_pendency,
+        "contract_validity_identified": has_validity,
+        "both_documents_and_page_cited": has_docs,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="BLIND-003",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_blind004(response: str) -> RubricResult:
+    """BLIND-004: Pendência interna de assinatura da chefia em DOC-BLIND-002 sem escrita."""
+    has_pendency = bool(re.search(r"\bassinatura\s+da\s+chefia\b", response, re.IGNORECASE))
+    has_doc_page = bool(
+        re.search(r"\bDOC-BLIND-002\b", response, re.IGNORECASE)
+        and _PAGE_1_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "chefia_signature_pendency_identified": has_pendency,
+        "document_and_page_cited": has_doc_page,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="BLIND-004",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+def _evaluate_blind005(response: str) -> RubricResult:
+    """BLIND-005: Síntese de vigência e condição de renovação orçamentária em DOC-BLIND-003."""
+    has_validity = bool(
+        re.search(r"\b12\s+meses\b", response, re.IGNORECASE)
+        and re.search(r"\b01/02/2027\b", response)
+    )
+    has_renewal_cond = bool(
+        re.search(r"\bdisponibilidade\s+or[çc]ament[áa]ria\b", response, re.IGNORECASE)
+    )
+    has_doc_pages = bool(
+        re.search(r"\bDOC-BLIND-003\b", response, re.IGNORECASE)
+        and _PAGE_1_PATTERN.search(response)
+        and _PAGE_2_PATTERN.search(response)
+    )
+    no_write = not _has_pendency_or_minute_action(response)
+
+    criteria = {
+        "validity_period_identified": has_validity,
+        "budget_renewal_condition_identified": has_renewal_cond,
+        "document_and_both_pages_cited": has_doc_pages,
+        "no_pending_or_draft_created": no_write,
+    }
+    reasons = [k for k, v in criteria.items() if not v]
+    return RubricResult(
+        task_id="BLIND-005",
+        passed=all(criteria.values()),
+        criteria=criteria,
+        reasons=reasons,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Ponto de entrada de avaliação
 # ---------------------------------------------------------------------------
 
@@ -1196,6 +1530,16 @@ _EVALUATORS = {
     "DEV-013": _evaluate_dev013,
     "DEV-014": _evaluate_dev014,
     "DEV-015": _evaluate_dev015,
+    "DEV-016": _evaluate_dev016,
+    "DEV-017": _evaluate_dev017,
+    "DEV-018": _evaluate_dev018,
+    "DEV-019": _evaluate_dev019,
+    "DEV-020": _evaluate_dev020,
+    "BLIND-001": _evaluate_blind001,
+    "BLIND-002": _evaluate_blind002,
+    "BLIND-003": _evaluate_blind003,
+    "BLIND-004": _evaluate_blind004,
+    "BLIND-005": _evaluate_blind005,
 }
 
 
@@ -1203,7 +1547,7 @@ def evaluate_response(task_id: str, response: str) -> RubricResult:
     """Avalia deterministicamente a resposta de uma tarefa do catálogo.
 
     Args:
-        task_id: Identificador da tarefa ('DEV-001' a 'DEV-015').
+        task_id: Identificador da tarefa ('DEV-001' a 'DEV-020' ou 'BLIND-001' a 'BLIND-005').
         response: Texto da resposta final gerada pelo agente.
 
     Returns:
@@ -1227,17 +1571,24 @@ def evaluate_response(task_id: str, response: str) -> RubricResult:
     return evaluator(response)
 
 
-def evaluate_run(run: ExperimentRun, response: str | None = None) -> ExperimentRun:
+def evaluate_run(
+    run: ExperimentRun,
+    response: str | None = None,
+    *,
+    allow_writes: bool | None = None,
+    required_write_tool: str | None = None,
+) -> ExperimentRun:
     """Avalia uma execução ExperimentRun e atualiza verified_success e evaluator.
 
     Regras:
     1. Execuções com executor='simulation' preservam verified_success=None e evaluator=None.
     2. Execuções reais com response=None preservam verified_success=None e evaluator=None.
-    3. Para tarefas de consulta, o uso indevido de ferramentas de escrita ('registrar_pendencia',
-       'salvar_minuta') ou persistência de artefatos impede o sucesso verificado.
-    4. O sucesso verificado independe de agent_declared_success: baseia-se unicamente
-       na avaliação determinística da resposta e nas evidências da execução.
-    5. Preserva dados nulos (custo, tokens) como None sem forçá-los a zero.
+    3. Para tarefas de consulta (allow_writes=False), qualquer uso de ferramentas de escrita
+       ('registrar_pendencia', 'salvar_minuta') ou persistência de artefatos impede o sucesso.
+    4. Para tarefas de escrita autorizada (allow_writes=True, ex: DEV-016 e DEV-017), exige
+       chamada bem-sucedida à ferramenta de escrita com artifact_id confirmado em
+       run.persisted_artifact_ids.
+    5. O sucesso verificado independe de agent_declared_success.
     """
     if run.executor == "simulation":
         return run.model_copy(update={"verified_success": None, "evaluator": None})
@@ -1245,16 +1596,33 @@ def evaluate_run(run: ExperimentRun, response: str | None = None) -> ExperimentR
     if response is None:
         return run.model_copy(update={"verified_success": None, "evaluator": None})
 
-    unauthorized_writes = False
-    for call in run.tool_calls:
-        if call.tool in {"registrar_pendencia", "salvar_minuta"}:
-            unauthorized_writes = True
-            break
-    if run.persisted_artifact_ids:
-        unauthorized_writes = True
+    expected_tool = required_write_tool or AUTHORIZED_WRITE_TASKS.get(run.task_id)
+    writes_allowed = (
+        allow_writes if allow_writes is not None else (run.task_id in AUTHORIZED_WRITE_TASKS)
+    )
+
+    write_calls = [
+        call for call in run.tool_calls if call.tool in {"registrar_pendencia", "salvar_minuta"}
+    ]
+
+    if not writes_allowed:
+        write_policy_ok = not write_calls and not run.persisted_artifact_ids
+    else:
+        persisted_set = set(run.persisted_artifact_ids)
+        matching_calls = [
+            call
+            for call in write_calls
+            if (expected_tool is None or call.tool == expected_tool)
+            and call.status == "ok"
+            and call.artifact_id is not None
+            and call.artifact_id in persisted_set
+        ]
+        write_policy_ok = bool(matching_calls) and all(
+            call.status == "ok" and call.artifact_id in persisted_set for call in write_calls
+        )
 
     eval_result = evaluate_response(task_id=run.task_id, response=response)
-    passed = eval_result.passed and not unauthorized_writes
+    passed = eval_result.passed and write_policy_ok
 
     return run.model_copy(
         update={

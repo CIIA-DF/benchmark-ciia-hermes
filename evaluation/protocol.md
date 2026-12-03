@@ -19,7 +19,7 @@ O **Congelamento Metodológico** tem como objetivo blindar o estudo contra viés
 
 ## 2. Condições do Congelamento Metodológico
 
-As condições técnicas vigentes no momento do congelamento estão formalizadas no manifesto `evaluation/freeze_manifest.json` (a gerar no freeze oficial). O congelamento abrange:
+As condições técnicas vigentes no momento do congelamento estão formalizadas no manifesto [`evaluation/freeze_manifest.json`](freeze_manifest.json). O congelamento abrange:
 
 1. **Código-fonte e Configurações:** Commit exato da árvore de avaliação (`219d9d6` na branch `task/evaluation-tasks-piloto`).
    *Nota de Rastreabilidade e Ambiguidade:* As implementações completas dos adaptadores encontram-se em branches específicas da equipe (`origin/feat/hermes` / `origin/team/hermes` e `origin/task/langgraph-grafo`) e ainda não foram consolidadas na branch principal (`main`). Para a execução final oficial do benchmark, será necessário um commit unificado em `main`.
@@ -126,7 +126,7 @@ Uma vez iniciado o processo de avaliação oficial contra o conjunto reservado:
 
 ## 8. Documentos de Referência
 
-- Manifesto de Congelamento Metodológico (`evaluation/freeze_manifest.json`, a gerar no freeze oficial)
+- [Manifesto de Congelamento Metodológico](freeze_manifest.json)
 - [Catálogo de Tarefas de Desenvolvimento](tasks.json)
 - [README de Metodologia e Avaliação](README.md)
 - [Contratos de Modelos Experimentais](../contracts/models.py)

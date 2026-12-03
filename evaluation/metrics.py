@@ -40,8 +40,13 @@ COMPOSITE_PROFILES: dict[str, dict[str, float]] = {
 
 def load_runs(results_dir: Path) -> list[ExperimentRun]:
     paths = sorted(results_dir.glob("*.json"))
-    # Filtra arquivos especiais de relatório e dashboard para não misturar com execuções
-    ignored_prefixes = ("relatorio_", "preliminary_report", "dashboard_payload")
+    # Filtra arquivos especiais de relatório, dashboard e análise de erro
+    ignored_prefixes = (
+        "relatorio_",
+        "preliminary_report",
+        "dashboard_payload",
+        "error_analysis",
+    )
     record_paths = [p for p in paths if not p.name.startswith(ignored_prefixes)]
     if not record_paths:
         raise ValueError(f"Nenhum registro JSON encontrado em {results_dir}")
@@ -282,6 +287,24 @@ def summarize_by_difficulty(
             level_runs = diff_runs_map.get(diff_level, [])
             if level_runs:
                 result[executor][diff_level] = summarize(level_runs)
+    return result
+
+
+def summarize_by_cache_mode(runs: list[ExperimentRun]) -> dict[str, dict[str, dict]]:
+    """Calcula métricas agrupadas por executor e estratificadas por modo de cache (cold/warm)."""
+    grouped: dict[str, dict[str, list[ExperimentRun]]] = {}
+    for run in runs:
+        raw_mode = str(run.parameters.get("cache_mode", "unspecified")).strip().lower()
+        cache_mode = raw_mode if raw_mode in ("cold", "warm") else "unspecified"
+        grouped.setdefault(run.executor, {}).setdefault(cache_mode, []).append(run)
+
+    result: dict[str, dict[str, dict]] = {}
+    for executor, mode_runs_map in grouped.items():
+        result[executor] = {}
+        for mode in ("cold", "warm", "unspecified"):
+            mode_runs = mode_runs_map.get(mode, [])
+            if mode_runs:
+                result[executor][mode] = summarize(mode_runs)
     return result
 
 
@@ -685,21 +708,309 @@ def save_preliminary_report(
     return json_path, md_path
 
 
+def _escape_latex(text: str) -> str:
+    """Escapa caracteres especiais de LaTeX em textos e identificadores."""
+    replacements = (
+        ("_", r"\_"),
+        ("%", r"\%"),
+        ("&", r"\&"),
+        ("#", r"\#"),
+    )
+    escaped = text
+    for old, new in replacements:
+        escaped = escaped.replace(old, new)
+    return escaped
+
+
+def _format_latex_pct(val: float | None) -> str:
+    """Formata proporção [0, 1] como percentual válido em LaTeX, mantendo None como N/D."""
+    if val is None:
+        return "N/D"
+    return f"{val * 100:.1f}\\%"
+
+
+def _format_latex_mean_std(
+    mean: float | None, std: float | None, fmt: str = ".1f", suffix: str = ""
+) -> str:
+    """Formata média ± desvio padrão para células LaTeX, mantendo ausência como N/D."""
+    if mean is None:
+        return "N/D"
+    if std is None:
+        return f"{mean:{fmt}}{suffix}"
+    return f"{mean:{fmt}} $\\pm$ {std:{fmt}}{suffix}"
+
+
+def _find_paired_comparison(runs: list[ExperimentRun], executors: list[str]) -> dict | None:
+    """Executa comparação pareada entre os dois primeiros executores elegíveis."""
+    if len(executors) < 2:
+        return None
+
+    candidate_pairs: list[tuple[str, str]] = []
+    if "hermes" in executors and "langgraph" in executors:
+        candidate_pairs.append(("hermes", "langgraph"))
+    for i in range(len(executors)):
+        for j in range(i + 1, len(executors)):
+            pair = (executors[i], executors[j])
+            if pair not in candidate_pairs:
+                candidate_pairs.append(pair)
+
+    for ea, eb in candidate_pairs:
+        try:
+            return paired_comparison(runs, executor_a=ea, executor_b=eb)
+        except ValueError:
+            continue
+    return None
+
+
+def generate_latex_tables(runs: list[ExperimentRun], tasks_path: Path | None = None) -> str:
+    """Gera tabelas LaTeX (booktabs) para comparação geral, dificuldade e perfis compostos."""
+    by_exec = summarize_by_executor(runs)
+    by_diff = summarize_by_difficulty(runs, tasks_path=tasks_path)
+    executors = sorted(by_exec.keys())
+    comparison = _find_paired_comparison(runs, executors)
+
+    lines: list[str] = [
+        "% Tabelas geradas automaticamente por evaluation.metrics",
+        "% Requer no preâmbulo LaTeX: \\usepackage{booktabs}",
+        "",
+        "\\begin{table}[htbp]",
+        "\\centering",
+        "\\caption{Comparação Geral de Desempenho por Executor}",
+        "\\label{tab:overall_performance}",
+        "\\begin{tabular}{lcccccccc}",
+        "\\toprule",
+        (
+            "Executor & $N$ & $SR$ & Conformidade & $TUA$ & "
+            "Latência (ms) & Passos & Custo (USD) & $CTCE$ (USD) \\\\"
+        ),
+        "\\midrule",
+    ]
+
+    if executors:
+        for executor in executors:
+            stats = by_exec[executor]
+            exec_tex = _escape_latex(executor)
+            sr_str = _format_latex_pct(stats["success_rate"])
+            comp_str = _format_latex_pct(stats["compliance_rate"])
+            tua_str = _format_latex_pct(stats["tool_usage_accuracy"])
+            lat_str = _format_latex_mean_std(
+                stats["mean_latency_ms"], stats["std_latency_ms"], ".1f"
+            )
+            steps_str = _format_metric(stats["mean_steps"], ".1f")
+            cost_str = _format_metric(stats["mean_cost_usd"], ".4f")
+            ctce_str = _format_metric(stats["ctce_usd"], ".4f")
+            lines.append(
+                f"{exec_tex} & {stats['run_count']} & {sr_str} & {comp_str} & {tua_str} & "
+                f"{lat_str} & {steps_str} & {cost_str} & {ctce_str} \\\\"
+            )
+    else:
+        lines.append("\\multicolumn{9}{c}{N/D} \\\\")
+
+    lines.append("\\midrule")
+    if comparison is not None:
+        ea_tex = _escape_latex(comparison["executor_a"])
+        eb_tex = _escape_latex(comparison["executor_b"])
+        n_pairs = comparison["paired_task_count"]
+        p_lat = _format_metric(comparison["latency_ms"]["wilcoxon"]["p_value"], ".4f")
+        p_steps = _format_metric(comparison["steps"]["wilcoxon"]["p_value"], ".4f")
+        sr_comp = comparison.get("success_rate")
+        p_sr = _format_metric(sr_comp["wilcoxon"]["p_value"], ".4f") if sr_comp else "N/D"
+        lines.append(
+            f"\\multicolumn{{9}}{{l}}{{\\small Teste de Wilcoxon pareado "
+            f"({ea_tex} vs.\\ {eb_tex}, $N={n_pairs}$): "
+            f"Latência $p={p_lat}$, Passos $p={p_steps}$, $SR$ $p={p_sr}$}} \\\\"
+        )
+    else:
+        lines.append("\\multicolumn{9}{l}{\\small Teste de Wilcoxon pareado ($p$-valor): N/D} \\\\")
+
+    lines.extend(
+        [
+            "\\bottomrule",
+            "\\end{tabular}",
+            "\\end{table}",
+            "",
+            "\\begin{table}[htbp]",
+            "\\centering",
+            "\\caption{Desempenho Estratificado por Nível de Dificuldade}",
+            "\\label{tab:difficulty_stratification}",
+            "\\begin{tabular}{llcccc}",
+            "\\toprule",
+            "Executor & Dificuldade & $N$ & $SR$ & Latência média (ms) & $TUA$ \\\\",
+            "\\midrule",
+        ]
+    )
+
+    diff_rows_added = False
+    for executor in executors:
+        exec_diff = by_diff.get(executor, {})
+        exec_tex = _escape_latex(executor)
+        for diff_key, diff_label in (("baixa", "Baixa"), ("media", "Média"), ("alta", "Alta")):
+            if diff_key in exec_diff:
+                d_stats = exec_diff[diff_key]
+                sr_str = _format_latex_pct(d_stats["success_rate"])
+                lat_str = _format_metric(d_stats["mean_latency_ms"], ".1f")
+                tua_str = _format_latex_pct(d_stats["tool_usage_accuracy"])
+                lines.append(
+                    f"{exec_tex} & {diff_label} & {d_stats['run_count']} & "
+                    f"{sr_str} & {lat_str} & {tua_str} \\\\"
+                )
+                diff_rows_added = True
+
+    if not diff_rows_added:
+        lines.append("\\multicolumn{6}{c}{N/D} \\\\")
+
+    col_spec = "l" + ("c" * max(len(executors), 1))
+    exec_headers = " & ".join(_escape_latex(e) for e in executors) if executors else "N/D"
+
+    lines.extend(
+        [
+            "\\bottomrule",
+            "\\end{tabular}",
+            "\\end{table}",
+            "",
+            "\\begin{table}[htbp]",
+            "\\centering",
+            "\\caption{Score Composto Ponderado por Perfil Operacional}",
+            "\\label{tab:composite_profiles}",
+            f"\\begin{{tabular}}{{{col_spec}}}",
+            "\\toprule",
+            f"Perfil Operacional & {exec_headers} \\\\",
+            "\\midrule",
+        ]
+    )
+
+    for profile in COMPOSITE_PROFILES:
+        profile_tex = _escape_latex(profile)
+        if executors:
+            scores_str = " & ".join(
+                _format_metric(
+                    by_exec[e].get("composite_scores", {}).get(profile),
+                    ".3f",
+                )
+                for e in executors
+            )
+        else:
+            scores_str = "N/D"
+        lines.append(f"{profile_tex} & {scores_str} \\\\")
+
+    lines.extend(
+        [
+            "\\bottomrule",
+            "\\end{tabular}",
+            "\\end{table}",
+            "",
+        ]
+    )
+
+    return "\n".join(lines)
+
+
+def save_latex_tables(
+    runs: list[ExperimentRun] | Path,
+    output_path: Path | None = None,
+    tasks_path: Path | None = None,
+) -> Path:
+    """Salva as tabelas LaTeX geradas em arquivo UTF-8 com quebra de linha final."""
+    if isinstance(runs, Path):
+        results_dir = runs
+        loaded_runs = load_runs(results_dir)
+        if output_path is None:
+            output_path = results_dir / "tabelas_artigo.tex"
+    else:
+        loaded_runs = runs
+        if output_path is None:
+            output_path = RESULTS_PATH / "tabelas_artigo.tex"
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    latex_text = generate_latex_tables(loaded_runs, tasks_path=tasks_path)
+    if not latex_text.endswith("\n"):
+        latex_text += "\n"
+    output_path.write_text(latex_text, encoding="utf-8")
+    return output_path
+
+
+def _resolve_cli_output(results_dir: Path, raw_path: str) -> Path:
+    """Resolve caminho de saída da CLI relativamente a results_dir quando apenas o nome é dado."""
+    candidate = Path(raw_path)
+    if candidate.is_absolute() or str(candidate.parent) != ".":
+        return candidate
+    return results_dir / candidate
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", type=Path, default=RESULTS_PATH)
     parser.add_argument(
         "--generate-report", action="store_true", help="Gera arquivos de relatório JSON e Markdown"
     )
+    parser.add_argument(
+        "--export-latex",
+        nargs="?",
+        const="tabelas_artigo.tex",
+        default=None,
+        type=str,
+        help="Exporta tabelas LaTeX (padrão: tabelas_artigo.tex em --results-dir)",
+    )
+    parser.add_argument(
+        "--export-portal",
+        nargs="?",
+        const="dashboard_payload.json",
+        default=None,
+        type=str,
+        help="Exporta payload JSON do portal (padrão: dashboard_payload.json em --results-dir)",
+    )
+    parser.add_argument(
+        "--canonical-jsonl",
+        type=Path,
+        default=None,
+        help="Carrega execuções de arquivo JSONL canônico v2 (Bloco E / scripts.export_chat)",
+    )
     args = parser.parse_args(argv)
 
-    runs = load_runs(args.results_dir)
+    canonical_indicators = None
+    if args.canonical_jsonl is not None:
+        from evaluation.canonical_v2 import (
+            compute_canonical_v2_indicators,
+            load_canonical_v2_jsonl,
+            load_runs_from_canonical_jsonl,
+        )
+
+        raw_v2 = load_canonical_v2_jsonl(args.canonical_jsonl)
+        runs = load_runs_from_canonical_jsonl(args.canonical_jsonl)
+        canonical_indicators = compute_canonical_v2_indicators(raw_v2)
+    else:
+        runs = load_runs(args.results_dir)
+    did_export = False
+
     if args.generate_report:
         j_path, m_path = save_preliminary_report(runs, args.results_dir)
         print(f"Relatório preliminar JSON gerado: {j_path}")
         print(f"Relatório preliminar Markdown gerado: {m_path}")
-    else:
+        did_export = True
+
+    if args.export_latex is not None:
+        out_tex = _resolve_cli_output(args.results_dir, args.export_latex)
+        tex_path = save_latex_tables(runs, output_path=out_tex)
+        print(f"Tabelas LaTeX exportadas: {tex_path}")
+        did_export = True
+
+    if args.export_portal is not None:
+        # Import local para evitar dependência circular com evaluation.export_dashboard
+        from evaluation.export_dashboard import export_dashboard
+
+        out_json = _resolve_cli_output(args.results_dir, args.export_portal)
+        _, portal_path = export_dashboard(
+            results_dir=args.results_dir,
+            output_path=out_json,
+            runs=runs,
+        )
+        print(f"Payload do portal exportado: {portal_path}")
+        did_export = True
+
+    if not did_export:
         report = summarize(runs)
+        if canonical_indicators is not None:
+            report["canonical_v2_indicators"] = canonical_indicators
         print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

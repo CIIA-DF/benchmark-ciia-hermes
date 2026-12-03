@@ -20,9 +20,9 @@ services:
       dockerfile: infra/Dockerfile
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-benchmark}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@db:5432/${POSTGRES_DB:-benchmark}
-      BACKEND_OPERATOR_TOKEN: ${BACKEND_OPERATOR_TOKEN:?Execute scripts.chat setup}
-      BACKEND_WORKER_TOKEN: ${BACKEND_WORKER_TOKEN:?Execute scripts.chat setup}
-      SEED_SYNTHETIC: "1"
+      BACKEND_OPERATOR_TOKEN: ${BACKEND_OPERATOR_TOKEN:-}
+      BACKEND_WORKER_TOKEN: ${BACKEND_WORKER_TOKEN:-}
+      SEED_SYNTHETIC: ${SEED_SYNTHETIC:-0}
       # Limites e executores do .env; padrões iguais aos do código (services/backend/execution.py).
       ENABLED_EXECUTORS: ${ENABLED_EXECUTORS:-simulation}
       RUN_LEASE_SECONDS: ${RUN_LEASE_SECONDS:-60}
@@ -37,7 +37,7 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -46,6 +46,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
+    profiles: [worker]
     command: [python, -m, agents.worker]
     environment:
       BACKEND_URL: http://backend:8000
@@ -96,6 +97,7 @@ services:
     build:
       context: ..
       dockerfile: infra/portal.Dockerfile
+    profiles: [portal]
     environment:
       BACKEND_URL: http://backend:8000
       BACKEND_PROXY_TIMEOUT_SECONDS: ${BACKEND_PROXY_TIMEOUT_SECONDS:-20}

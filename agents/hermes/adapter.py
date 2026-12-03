@@ -114,7 +114,16 @@ class HermesAdapter(AgentAdapter):
             {"role": "user", "content": task},
         ]
         backend_url = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
-        tool_client = self.tool_client if self.tool_client is not None else ToolClient(backend_url)
+        tool_client = (
+            self.tool_client
+            if self.tool_client is not None
+            else ToolClient(
+                backend_url,
+                os.getenv("BACKEND_WORKER_TOKEN", ""),
+                context.model_dump(mode="json"),
+                os.getenv("BACKEND_RUN_TOKEN", ""),
+            )
+        )
         tool_calls: list[ToolCallRecord] = []
         local_unobserved_calls = 0
         persisted_artifact_ids: list[str] = []

@@ -95,8 +95,9 @@ def adapter():
   descritos acima. O contexto da execução é injetado pelo servidor; não reutilize clientes
   `ToolClient(base_url)` próprios.
 - O adaptador precisa aceitar o cliente injetado. O LangGraph já recebe `tool_client` no
-  construtor. O Hermes atual cria `ToolClient(backend_url)` dentro de `run()`; a equipe
-  precisa expor um parâmetro equivalente antes de usar a ponte.
+  construtor. O Hermes (na `main` desde o PR #13) recebe `tool_client` pela fábrica
+  `agents.hermes.adapter:adapter`; desde o bloco M, sem cliente injetado, `run()` levanta
+  `MissingToolClientError` em vez de criar `ToolClient(backend_url)` ([validação M](validacao-m.md)).
 - Resposta: `run_with_result()` (resposta e registro), quando existir; senão `run()` e o
   atributo `final_response`. O texto sai inteiro ao final, em deltas de até 4000 caracteres.
 - Em `benchmark`, o `ExperimentRun` precisa ter o mesmo `run_id`, processo, versões,

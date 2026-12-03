@@ -18,6 +18,12 @@ Smoke e dublês de teste validam HTTP/protocolo, não inferência.
 O cliente injeta o contexto autenticado, limita o catálogo (allowlist de ferramentas), usa timeout explícito,
 propaga erros HTTP e não repete escritas com chave nova. Modelo não recebe credenciais. Configuração privada
 de inferência: LLM_BASE_URL, LLM_MODEL, LLM_API_KEY e LLM_TIMEOUT_SECONDS; o smoke não lê chave.
-Antes do smoke: execute demo e deixe serve rodando em outro terminal; BACKEND_URL escolhe o endpoint.
+Antes do smoke: execute demo e deixe serve rodando em outro terminal; BACKEND_URL escolhe o endpoint
+e BACKEND_OPERATOR_TOKEN/BACKEND_WORKER_TOKEN autenticam as chamadas:
+
+```sh
+uv run --locked python -m agents.smoke --adapter hermes
+uv run --locked python -m agents.smoke --adapter langgraph
+```
 
 [Contratos](../contracts/README.md) · [Hermes](hermes/README.md) · [LangGraph](langgraph/README.md).

@@ -29,9 +29,11 @@ from evaluation.export_dashboard import (
     main as cli_main,
 )
 from evaluation.metrics import (
+    COMPOSITE_PROFILES,
     generate_latex_tables,
     load_runs,
     save_latex_tables,
+    save_preliminary_report,
     summarize_by_cache_mode,
 )
 from evaluation.metrics import (
@@ -716,3 +718,135 @@ def test_metrics_cli_export_latex_and_portal(
     assert custom_abs_tex.exists()
     assert (results_dir / "dashboard_payload_custom.json").exists()
     assert (tmp_path / "rel_sub" / "artigo_rel.tex").exists()
+
+
+def test_dashboard_profiles_match_metrics_composite_profiles():
+    """Garante paridade estrita entre DASHBOARD_PROFILES e COMPOSITE_PROFILES."""
+    assert set(DASHBOARD_PROFILES.keys()) == set(COMPOSITE_PROFILES.keys())
+    for profile_name, weights in COMPOSITE_PROFILES.items():
+        assert DASHBOARD_PROFILES[profile_name] == weights
+
+
+def test_caso1_vs_caso2_parity_on_unequal_executor_run_counts(
+    tmp_path: Path, sample_tasks: list[dict]
+):
+    """Garante que Caso 2 (relatorio_preliminar.json) pondera métricas e perfis como Caso 1."""
+    ok_call = ToolCallRecord(
+        tool_call_id="c-ok", tool="consultar_processo", duration_ms=50.0, status="ok"
+    )
+    err_call = ToolCallRecord(
+        tool_call_id="c-err", tool="buscar_documentos", duration_ms=80.0, status="error"
+    )
+
+    # Contagens desiguais: hermes tem 4 runs (3 verificados: 2 ok, 1 falha; 1 None),
+    # langgraph tem 1 run (1 verificado: 0 ok, 1 falha), custos 0.0 e TUA distinta.
+    runs = [
+        _make_run(
+            "DEV-001",
+            "hermes",
+            1,
+            latency_ms=1000.0,
+            cost_usd=0.01,
+            verified_success=True,
+            agent_declared_success=True,
+            tool_calls=[ok_call, ok_call],
+        ),
+        _make_run(
+            "DEV-002",
+            "hermes",
+            1,
+            latency_ms=1400.0,
+            cost_usd=0.02,
+            verified_success=True,
+            agent_declared_success=True,
+            tool_calls=[ok_call, ok_call],
+        ),
+        _make_run(
+            "DEV-003",
+            "hermes",
+            1,
+            latency_ms=1800.0,
+            cost_usd=0.03,
+            verified_success=False,
+            agent_declared_success=True,
+            tool_calls=[ok_call, err_call],
+        ),
+        _make_run(
+            "DEV-004",
+            "hermes",
+            1,
+            latency_ms=2200.0,
+            cost_usd=0.00,
+            verified_success=None,
+            agent_declared_success=False,
+            tool_calls=[ok_call, ok_call],
+        ),
+        _make_run(
+            "DEV-001",
+            "langgraph",
+            1,
+            latency_ms=600.0,
+            cost_usd=0.04,
+            verified_success=False,
+            agent_declared_success=True,
+            tool_calls=[err_call],
+        ),
+    ]
+
+    tasks_file = tmp_path / "tasks.json"
+    tasks_file.write_text(json.dumps(sample_tasks), encoding="utf-8")
+
+    # Caso 1: payload direto a partir de runs individuais
+    caso1 = build_dashboard_payload(runs, sample_tasks)
+
+    # Caso 2: payload via relatorio_preliminar.json sem arquivos individuais de runs
+    prelim_dir = tmp_path / "prelim_only"
+    prelim_json_path, _ = save_preliminary_report(runs, prelim_dir)
+    prelim_data = json.loads(prelim_json_path.read_text(encoding="utf-8"))
+
+    caso2, _ = export_dashboard(
+        results_dir=prelim_dir,
+        output_path=prelim_dir / "dash.json",
+        tasks_path=tasks_file,
+    )
+
+    s1 = caso1["summary"]
+    s2 = caso2["summary"]
+
+    # Média não ponderada daria SR = (2/3 + 0)/2 = 0.3333; ponderada correta é 2/4 = 0.5
+    assert s1["success_rate"] == pytest.approx(0.5)
+    for key in (
+        "run_count",
+        "verified_count",
+        "success_rate",
+        "sr",
+        "agent_declared_success_rate",
+        "declared",
+        "mean_latency_ms",
+        "std_latency_ms",
+        "mean_steps",
+        "std_steps",
+        "steps",
+        "tua",
+        "tool_usage_accuracy",
+        "compliance_rate",
+        "mean_cost_usd",
+        "ctce_usd",
+        "ctce",
+        "total_tokens",
+    ):
+        assert s2[key] == s1[key], f"Divergência em summary[{key!r}]: {s2[key]} vs {s1[key]}"
+
+    assert s2["latency"] == s1["latency"]
+    assert s2["tool_calls"] == s1["tool_calls"]
+    assert s2["cost"] == s1["cost"]
+
+    for profile_name in COMPOSITE_PROFILES:
+        assert caso2["profiles"][profile_name]["weights"] == COMPOSITE_PROFILES[profile_name]
+        assert caso2["profiles"][profile_name]["score"] == caso1["profiles"][profile_name]["score"]
+        for exec_name in ("hermes", "langgraph"):
+            assert (
+                caso2["profiles"][profile_name]["by_executor"][exec_name]
+                == caso1["profiles"][profile_name]["by_executor"][exec_name]
+                == prelim_data["by_executor"][exec_name]["composite_scores"][profile_name]
+            )

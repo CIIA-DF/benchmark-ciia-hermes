@@ -67,7 +67,10 @@ Para assegurar validade científica externa e evitar contaminação do benchmark
   - Mesmo limite máximo de turnos de ferramentas (`max_tool_rounds = 10`);
   - Limpeza e reinicialização de estado entre rodadas (isolamento estanque por `run_id`, sem reutilização de sessões ou memória residual).
 
-### 4.2. Tratamento Estatístico
+### 4.2. Verificação Independente de Escritas
+Escrita exige conferir banco/artefato por leitor independente e comparar conteúdo/hash/ID. Recibo HTTP ou alegação do agente sozinhos não bastam. Na implementação local v0.2, escritas e o envelope `ExperimentRun` são persistidos pelo backend; a validação técnica não substitui conferência independente nem representa coleta científica com agentes reais.
+
+### 4.3. Tratamento Estatístico
 - Repetições de uma mesma tarefa configuram **medidas repetidas (correlacionadas)** e não serão tratadas como observações independentes.
 - A análise comparativa agregará a taxa de sucesso verificado e o custo computacional no nível de tarefa antes de testes de hipótese pareados (e.g., teste de postos sinalizados de Wilcoxon ou modelos mistos).
 

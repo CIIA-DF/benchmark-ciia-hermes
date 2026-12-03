@@ -1,4 +1,6 @@
+import importlib.util
 import json
+import sys
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -427,7 +429,7 @@ def test_runner_filter_task_ids_and_repeats(tmp_path, monkeypatch):
     assert task_ids == {"DEV-001", "DEV-002"}
 
 
-def test_resolve_adapter_simulation_and_missing_real_adapters():
+def test_resolve_adapter_simulation_and_missing_real_adapters(monkeypatch):
     sim_adapter = resolve_adapter("simulation")
     assert isinstance(sim_adapter, SimulationAdapter)
 
@@ -442,11 +444,17 @@ def test_resolve_adapter_simulation_and_missing_real_adapters():
     assert run.executor == "simulation"
     assert run.run_id == ctx.run_id
 
-    with pytest.raises(NotImplementedError, match="hermes"):
-        resolve_adapter("hermes")
-
-    with pytest.raises(NotImplementedError, match="langgraph"):
-        resolve_adapter("langgraph")
+    for name, module_name in (
+        ("hermes", "agents.hermes.adapter"),
+        ("langgraph", "agents.langgraph.adapter"),
+    ):
+        if importlib.util.find_spec(module_name) is not None:
+            real_adapter = resolve_adapter(name)
+            assert callable(getattr(real_adapter, "run", None))
+        with monkeypatch.context() as m:
+            m.setitem(sys.modules, module_name, None)
+            with pytest.raises(NotImplementedError, match=name):
+                resolve_adapter(name)
 
     with pytest.raises(ValueError, match="desconhecido"):
         resolve_adapter("inexistente")
@@ -469,9 +477,36 @@ def test_runner_main_cli_simulation_and_adapter_handling(tmp_path, capsys, monke
     captured = capsys.readouterr()
     assert "Registro simulado" in captured.out
 
-    runner_main(["--adapter", "hermes"])
+    with monkeypatch.context() as m:
+        m.setitem(sys.modules, "agents.hermes.adapter", None)
+        runner_main(["--adapter", "hermes"])
     captured_hermes = capsys.readouterr()
     assert "AVISO" in captured_hermes.out or "BLOQUEIO" in captured_hermes.out
+
+    hermes_dir = tmp_path / "cli_hermes"
+    with monkeypatch.context() as m:
+        m.setattr(
+            "evaluation.runner.resolve_adapter",
+            lambda name, **kwargs: SimulationAdapter(
+                executor_name=name, commit="hermes123", working_tree_dirty=False
+            ),
+        )
+        m.setattr("evaluation.runner.repository_state", lambda: ("hermes123", False))
+        runner_main(
+            [
+                "--adapter",
+                "hermes",
+                "--repeats",
+                "1",
+                "--task-ids",
+                "DEV-001",
+                "--results-dir",
+                str(hermes_dir),
+            ]
+        )
+    out_hermes_ok = capsys.readouterr().out
+    assert "Sucesso: 1 execuções de hermes salvas" in out_hermes_ok
+    assert len(list(hermes_dir.glob("*.json"))) == 1
 
 
 def test_tasks_schema_difficulty_and_category():

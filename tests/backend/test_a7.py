@@ -1,12 +1,13 @@
 """A7: heartbeat presence and lease have one authorized transactional outcome."""
 
+import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, update
+from sqlalchemy import event, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from services.backend.app import create_app
@@ -150,6 +151,93 @@ def test_deadline_crossed_during_profile_lock_rolls_back(
 
     monkeypatch.setattr(service, "observe_worker", delayed)
     response = client.post(f"/runs/{rid}/heartbeat", headers=headers)
+    assert response.status_code == 409 and response.json()["code"] == "conflict"
+    assert row(engine, rid)["lease_until"] == before["lease_until"]
+    assert dict(presence(client, engine)) == previous
+
+
+@pytest.mark.parametrize("boundary", ["lease", "budget"])
+def test_deadline_crossed_while_waiting_for_real_profile_lock(
+    client, corpus, engine, clock, boundary
+):
+    """PostgreSQL: espera real pela trava do perfil (observe_worker) e revalidação do prazo.
+
+    Uma conexão separada segura ``SELECT ... FOR UPDATE`` na linha do worker em ``principals``
+    (a mesma trava de ``ExecutionService.observe_worker``). O heartbeat bloqueia nela; o prazo
+    cruza (relógio injetado) durante a espera e, ao liberar a trava, deve haver 409 e rollback.
+    """
+    if engine.dialect.name != "postgresql":
+        pytest.skip("espera real por trava de linha exige PostgreSQL (SQLite serializa a escrita)")
+    run, headers = start(client, corpus)
+    rid = run["run_id"]
+    initial = row(engine, rid)
+    if boundary == "budget":
+        clock.now = initial["started_at"] + 299.5
+        with engine.begin() as conn:
+            conn.execute(
+                update(runs).where(runs.c.run_id == rid).values(lease_until=clock.now + 30)
+            )
+    else:
+        clock.now = initial["lease_until"] - 0.5
+    before = row(engine, rid)
+    previous = dict(presence(client, engine))
+    principal_id = authenticate(engine, headers["Authorization"])["principal_id"]
+
+    locked, release = Event(), Event()
+    holder_result = {}
+
+    def hold_profile_lock():
+        # Conexão própria: a trava só some no commit/rollback desta transação.
+        try:
+            with engine.connect() as conn:
+                conn.begin()
+                # Rede de segurança: se o teste travar, a sessão aborta sozinha.
+                conn.execute(text("SET LOCAL lock_timeout = '8s'"))
+                holder_result["pid"] = conn.execute(text("SELECT pg_backend_pid()")).scalar_one()
+                conn.execute(
+                    select(principals.c.principal_id)
+                    .where(principals.c.principal_id == principal_id)
+                    .with_for_update()
+                ).one()
+                locked.set()
+                release.wait(timeout=10)
+                conn.rollback()
+        except Exception as exc:  # pragma: no cover - só em falha de infraestrutura
+            holder_result["error"] = exc
+        finally:
+            locked.set()
+
+    def waiting_backends():
+        with engine.connect() as conn:
+            return conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE wait_event_type = 'Lock' AND pid <> :pid "
+                    "AND query ILIKE '%FOR UPDATE%' AND query ILIKE '%principals%'"
+                ),
+                {"pid": holder_result["pid"]},
+            ).scalar_one()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        holder = pool.submit(hold_profile_lock)
+        assert locked.wait(timeout=10) and "error" not in holder_result, holder_result
+        beat = pool.submit(client.post, f"/runs/{rid}/heartbeat", headers=headers)
+        try:
+            # Prova a espera real: um backend aparece bloqueado em Lock antes da liberação.
+            deadline = time.monotonic() + 8
+            waiting = 0
+            while time.monotonic() < deadline and not waiting and not beat.done():
+                waiting = waiting_backends()
+                if not waiting:
+                    time.sleep(0.05)
+            assert waiting >= 1, "heartbeat não ficou aguardando a trava do perfil"
+            assert not beat.done(), "heartbeat terminou sem esperar a trava"
+            # O prazo vence enquanto a requisição espera pela trava.
+            clock.now += 0.5
+        finally:
+            release.set()
+        response = beat.result(timeout=10)
+        holder.result(timeout=10)
     assert response.status_code == 409 and response.json()["code"] == "conflict"
     assert row(engine, rid)["lease_until"] == before["lease_until"]
     assert dict(presence(client, engine)) == previous

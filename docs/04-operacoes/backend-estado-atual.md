@@ -26,7 +26,7 @@ Consolidação documental: 31/10/2026; atualização E em 02/11/2026; port do La
 | P — pendências da auditoria de 30/10 | `X-Tool-Call-Id` devolvido na resposta (P2), U+0000 recusado em textos (P3), executores e limites no Compose (P4), testes isolados no PostgreSQL reaproveitado (P6) | [Validação P](validacao-p.md): suíte completa em SQLite e PostgreSQL 17; continuação em [P2](validacao-p2.md) (isolamento por schema no PostgreSQL) | Item 1 segue a opção 3 (decisão de 25/11), implementação pendente; CI do portal resolvido pela `main`; P3 e P4 pedem revisão das equipes |
 | S — dependências | S1: certifi 2026.11.20 e opentelemetry-api 1.45.2 no lock (22/11/2026). S2: Next 14.2.35 do portal só registrado, com alvo proposto | [S1/S2](validacao-s1-s2.md): sync, lint, links, OpenAPI e testes rápidos; suíte completa pendente | S2 com a frente do portal; sem exposição compartilhada do portal até a correção |
 | O — indicadores | Proposta no plano | Sem análise experimental de ganhos comprovada nesta entrega | Pendente |
-| H — homologação | SQLite disponível | PostgreSQL, backup/restauração e infraestrutura real não comprovados | Pendente |
+| H — homologação | Testes em PostgreSQL pela fixture `engine` (upgrade com dados, 0011 em JSON, trava real no A7) e `restore-test` com hash de todas as tabelas | [Validação H](validacao-h.md): SQLite local; caminhos de PostgreSQL pelo CI | Parcial: Compose, VPS e infraestrutura real pendentes |
 
 Contagens de seleções têm interseção: não somar testes dirigidos à suíte. Evidência histórica não comprova alterações posteriores. Metadados de schema e docstrings adicionados localmente não provam que um modelo remoto os recebeu.
 

@@ -3,12 +3,66 @@
 Recebe uma conexão da transação do chamador. Não ingere nem reindexa documentos.
 """
 
-from pydantic import ValidationError
-from sqlalchemy import select
+from pydantic import Field, StrictInt, ValidationError
+from sqlalchemy import case, func, select
 
-from contracts.models import Chunk, Document, InventoryEvidence, Process
+from contracts.models import (
+    Chunk,
+    Contract,
+    Document,
+    Identifier,
+    InventoryEvidence,
+    Process,
+    Text,
+)
 from services.backend.errors import fail
 from services.backend.storage import chunks, documents, processes
+
+_INVENTORY_FIELDS = ("document_id", "process_id", "corpus_version", "title", "source", "sha256")
+
+
+class _InventoryFields(Contract):
+    """Mesmas restrições do Document para os campos que o inventário lê do payload."""
+
+    document_id: Identifier
+    process_id: Identifier
+    corpus_version: Identifier
+    title: Text
+    source: Text
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    pages: StrictInt = Field(ge=1)
+
+
+def _pages_count(dialect):
+    pages = documents.c.payload["pages"].as_json()
+    count = func.json_array_length(pages)
+    if dialect == "postgresql":
+        # O PostgreSQL falha em json_array_length de valor que não é array; o SQLite devolve 0.
+        return case((func.json_typeof(pages) == "array", count), else_=None)
+    return count
+
+
+def _inventory_item(row, context):
+    """Valida tipos (JSON reais, sem coerção) e escopo antes de devolver o item."""
+    try:
+        fields = _InventoryFields.model_validate(
+            {name: row[name] for name in (*_INVENTORY_FIELDS, "pages")}
+        )
+        if (fields.document_id, fields.process_id, fields.corpus_version) != (
+            row["key_document_id"],
+            context["process_id"],
+            context["corpus_version"],
+        ):
+            raise ValueError("Inventory scope mismatch")
+    except (ValidationError, ValueError):
+        fail(500, "invalid_response", "Inventario do processo inconsistente.")
+    return {
+        "document_id": fields.document_id,
+        "title": fields.title,
+        "source": fields.source,
+        "pages": fields.pages,
+        "sha256": fields.sha256,
+    }
 
 
 class CorpusRepository:
@@ -39,36 +93,23 @@ class CorpusRepository:
         return process.model_dump(mode="json")
 
     def inventory(self, conn, context):
-        items = []
+        # Extrai só os campos do inventário no SQL (sem carregar o payload inteiro).
+        # A validação completa do Document continua em read/ler_documento e na ingestão.
+        payload = documents.c.payload
         rows = conn.execute(
-            select(documents.c.document_id, documents.c.payload)
+            select(
+                documents.c.document_id.label("key_document_id"),
+                # as_json devolve o valor JSON com seu tipo real (número não vira texto).
+                *(payload[name].as_json().label(name) for name in _INVENTORY_FIELDS),
+                _pages_count(conn.dialect.name).label("pages"),
+            )
             .where(
                 documents.c.process_id == context["process_id"],
                 documents.c.corpus_version == context["corpus_version"],
             )
             .order_by(documents.c.document_id)
         ).mappings()
-        for row in rows:
-            try:
-                doc = Document.model_validate(row["payload"])
-                if (doc.document_id, doc.process_id, doc.corpus_version) != (
-                    row["document_id"],
-                    context["process_id"],
-                    context["corpus_version"],
-                ):
-                    raise ValueError("Inventory scope mismatch")
-            except (ValidationError, ValueError):
-                fail(500, "invalid_response", "Inventario do processo inconsistente.")
-            items.append(
-                {
-                    "document_id": doc.document_id,
-                    "title": doc.title,
-                    "source": doc.source,
-                    "pages": len(doc.pages),
-                    "sha256": doc.sha256,
-                }
-            )
-        return items
+        return [_inventory_item(row, context) for row in rows]
 
     def search(self, conn, context, query, limit):
         # Preserve SQL substring semantics, escaping, ordering and scope before LIMIT.

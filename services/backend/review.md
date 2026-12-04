@@ -302,16 +302,24 @@ Medição: documentos sintéticos de 20 páginas de 3.000 caracteres, ingeridos 
 
 Ambiente: Windows 11 (10.0.26300), Python 3.12.10, SQLite 3.49.1 (arquivo temporário), SQLAlchemy do `uv.lock`. O custo cresce linearmente (cerca de 0,6 ms e 61 kB por documento). Limitações: um processo, cache de página quente, sem PostgreSQL e sem concorrência; o valor absoluto muda com disco e driver, a proporção (decodificar e validar o JSON completo) não. Script descartável, fora do repositório, com dados sintéticos.
 
-Proposta (não implementada):
+Situação em 04/12/2026: **implementado pela via SQL, sem migração** (branch `task/backend-inventario`). A proposta de colunas novas foi descartada: exigiria alterar a ingestão e o corpus, que pertencem a Documentos/RAG, e quebraria a adoção de bancos legados (`migrate.py` compara o schema com a definição atual de `documents`).
 
 | Item | Descrição |
 | --- | --- |
-| Colunas | `title`, `source`, `sha256`, `page_count` em `documents`, preenchidas na ingestão |
-| Migração | 0013 com backfill a partir do `payload` existente e `NOT NULL` ao final |
-| Escopo | validação do identificador/escopo hoje feita sobre o payload (`corpus.py:53-64`) passa a usar as colunas de chave e comparar com o contexto; a `Document.model_validate` continua nos caminhos que leem texto |
-| `inventory` | `select` apenas das colunas novas, sem decodificar o payload |
+| Consulta | `inventory` extrai do JSON, no próprio SQL, só `document_id`, `process_id`, `corpus_version`, `title`, `source`, `sha256` (`payload[...].as_json()`) e a contagem de páginas (`json_array_length`; no PostgreSQL, protegida por `json_typeof = 'array'`) |
+| Validação | `_InventoryFields` reaproveita `Identifier` e `Text` de `contracts/models.py` e o padrão de `sha256` do `Document`; como `as_json` devolve o tipo JSON real, um número não vira texto em nenhum dialeto. A checagem de escopo contra a chave da linha e o contexto continua igual. Payload inconsistente → 500 `invalid_response` |
+| O que deixou de ser validado no inventário | Conteúdo e numeração das páginas; continuam validados na ingestão e em `ler_documento` (`read`) |
+| Testes | `tests/backend/test_inventory_sql.py` (payload sem campo, tipos errados sem coerção, páginas vazias ou que não são lista); `test_f1` e `test_t1` passam sem mudar asserções |
 
-Custo: toca `storage.ingest` (CC 19), então a catraca de complexidade exige reduzi-la no mesmo PR; altera a ingestão, que é da equipe Documentos/RAG (revisão obrigatória); exige coordenar o contrato do corpus e a migração (teste de migração com backfill, teste de inventário com payload inconsistente, teste de imutabilidade da corpus_version).
+Nova medição (mesmo método, documentos de 25 páginas, mediana de 20 execuções, saída antiga e nova idênticas):
+
+| Documentos | Payload (MB) | Antes (ms) | Depois (ms) |
+| ---: | ---: | ---: | ---: |
+| 1 | 0,06 | 0,86 | 1,20 |
+| 50 | 3,05 | 21,2 | 11,5 |
+| 200 | 12,21 | 70,1 | 37,6 |
+
+Ganho de cerca de 1,9× a partir de 50 documentos; com 1 documento a consulta nova é ligeiramente mais lenta (montagem da instrução). O ganho é limitado porque o SQLite reinterpreta o JSON a cada campo extraído. **Não medido em PostgreSQL** (sem Docker nesta máquina): lá o tipo é `json`, que também reinterpreta o texto a cada `->`; a medição fica para a CI ou para o item de isolamento no PostgreSQL.
 
 ### Achados 1–3 do ultrareview
 

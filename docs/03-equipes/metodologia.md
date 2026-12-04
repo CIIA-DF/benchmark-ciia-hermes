@@ -50,25 +50,26 @@ Para garantir a entrega completa do framework de avaliação do benchmark até m
 
 | Integrante | Responsabilidades e Entregas | Status / Entregáveis |
 |---|---|---|
-| **Nelson da Rocha Bomfim Neto** | Desenvolvimento das rubricas determinísticas por regex para respostas factuais e homologação inicial de gabaritos (`DEV-001` a `DEV-006`). | Entregue no commit `219d9d6` (`origin/task/evaluation-tasks-piloto`). Integrado e estendido para DEV-001 a DEV-015 em `evaluation/rubric_auto.py`. |
-| **Isaac Joaquim** | Implementação do harness de execução pareada (`run_paired_adapters`), contrabalanceamento de ordem de execução e cálculo de score composto ponderado por perfil de caso de uso. | Implementado em `evaluation/runner.py` e `evaluation/metrics.py` com perfis (`operacional`, `auditoria`, `balanceado`). |
-| **João Pedro Silva dos Santos** | Estruturação do protocolo de dupla avaliação cega, mascaramento determinístico por SHA-256 (`prepare_blind_packet`), concordância Kappa de Cohen e formulário de submissão. | Implementado em `evaluation/rubric.py`, `evaluation/blind_review.md` e `evaluation/formulario_avaliacao_cega.md`. |
-| **Sarah Leticia da Silva** | Curadoria das tarefas no catálogo `evaluation/tasks.json`, definição de taxonomia de categorias (`extracao_direta`, `busca_vazia`, `sintese_cruzada`), níveis de dificuldade e preparação do split final. | Catálogo das 15 tarefas de desenvolvimento homologado em `evaluation/tasks.json` e `evaluation/gabaritos.md`. |
-| **Agente Evaluation (Supervisão/Engenharia)** | Resolução de conflito arquitetural entre rubrica cega e regex, desacoplamento em `rubric.py` e `rubric_auto.py`, expansão para as 15 tarefas piloto (`DEV-001` a `DEV-015`), ajuste de ausência de custo no score composto, runner integrado e testes automatizados. | Totalmente funcional e validado com 100% de cobertura nos testes dirigiros (`tests/evaluation`). |
+| **Nelson da Rocha Bomfim Neto** | Rubricas determinísticas iniciais (`DEV-001` a `DEV-006`) e protocolo de congelamento metodológico + blind test (`TASK E4`). | Entregue em `219d9d6` e `e515376` (`origin/task/evaluation-tasks-piloto`), integrado com [freeze_manifest.json](../../evaluation/freeze_manifest.json), [protocol.md](../../evaluation/protocol.md) e [blind_set.py](../../evaluation/blind_set.py). |
+| **Isaac Joaquim** | Harness de execução pareada contrabalanceada (`TASK E2`) e controle `cold`/`warm`, resiliência `--continue-on-error` e verificação de freeze (`TASK E5`). | Concluído em [runner.py](../../evaluation/runner.py) (`verify_freeze_manifest`, `resolve_cache_mode`, `--batch-paired`, `--runs`, `--cache-mode`). |
+| **João Pedro Silva dos Santos** | Dupla avaliação cega (`prepare_blind_packet`, Kappa), exportador do portal e tabelas LaTeX + estratificação `cold`/`warm` (`TASK E7`). | Concluído em [export_dashboard.py](../../evaluation/export_dashboard.py) e [metrics.py](../../evaluation/metrics.py) (`generate_latex_tables`, `--export-latex`, `--export-portal`, `summarize_by_cache_mode`). |
+| **Sarah Leticia da Silva** | Catálogo `tasks.json` com taxonomia/dificuldade (`baixa`/`media`/`alta`), caderno cego e comparação Camada 1 vs Camada 2 (`TASK E6`). | Concluído em [tasks.json](../../evaluation/tasks.json), [gabaritos.md](../../evaluation/gabaritos.md) e [rubric.py](../../evaluation/rubric.py) (`export_blind_review_package`, `compare_layer1_and_layer2`). |
+| **Toda a Equipe / Agente Evaluation** | Análise qualitativa das 5 categorias de falha e auditoria de humildade epistêmica em processos parciais (`TASK E8`) e testes integrais (`DEV-001` a `DEV-015`). | Concluído em [error_analysis.py](../../evaluation/error_analysis.py), [error_analysis.md](../../evaluation/error_analysis.md) e suíte completa em `tests/evaluation/`. |
 
-### Implementações assumidas pelo Agente Evaluation
+### Implementações assumidas pelo Agente Evaluation (Tasks E1 a E8)
 
-1. **Desacoplamento e Resolução de Conflito de Rubricas:**
-   - Manutenção de `evaluation/rubric.py` com as funções de rubrica manual, avaliação cega (`evaluate_rubric`, `prepare_blind_packet`, `compute_blind_agreement`) e validação de política de escrita (`check_write_policy`).
-   - Criação de `evaluation/rubric_auto.py` com avaliação determinística estrita por regex, retornando `RubricResult` e preenchendo `ExperimentRun.verified_success` e `evaluator="deterministic-rubric-v0.1"`.
-2. **Cobertura Integral das 15 Tarefas de Desenvolvimento:**
-   - Implementação das funções de avaliação para `DEV-001` até `DEV-015`, respeitando o [gabarito homologado](../../evaluation/gabaritos.md) e regras epistêmicas de exportação parcial.
-3. **Harmonização do Runner (`evaluation/runner.py`):**
-   - Propagação correta dos parâmetros `task_id`, `split` e `repetition` para adaptadores.
-   - Avaliação determinística imediata de respostas finais fornecidas pelos adaptadores (`final_response` / `last_response`).
-   - Criação preventiva e idempotente de `results_dir`.
-4. **Renormalização do Score Composto (`evaluation/metrics.py`):**
-   - Em `compute_composite_score`, ausência de custo (`cost_usd is None`) redistribui proporcionalmente os pesos entre as métricas observadas (`sr`, `compliance`, `tua`, `latency`), eliminando benefício artificial de nota máxima para dados ausentes.
+1. **Desacoplamento de Rubricas e Camada 2 (`TASK E1` / `TASK E6`):**
+   - [rubric.py](../../evaluation/rubric.py) mantém rubrica manual, exportação do pacote e caderno cego (`export_blind_review_package`, `generate_blind_notebook_markdown`) e comparação/adjudicação Camada 1 vs Camada 2 (`compare_layer1_and_layer2`).
+   - [rubric_auto.py](../../evaluation/rubric_auto.py) avalia deterministicamente `DEV-001` a `DEV-015` conforme [gabaritos.md](../../evaluation/gabaritos.md).
+2. **Congelamento e Blind Set Provisionável (`TASK E4`):**
+   - Integração de [freeze_manifest.json](../../evaluation/freeze_manifest.json) e [protocol.md](../../evaluation/protocol.md) com [blind_set.py](../../evaluation/blind_set.py) para provisionamento local idempotente de `evaluation/test_set_secret/` (ignorado no Git).
+3. **Harness Pareado Resiliente (`TASK E5`):**
+   - [runner.py](../../evaluation/runner.py) propaga `task_id`, `split`, `repetition` e `cache_mode` (`cold`/`warm`), valida manifesto via `verify_freeze_manifest` e registra falhas controladas com `--continue-on-error`.
+4. **Métricas, Portal, LaTeX e Consumidor Canônico v2 (`TASK E7` / Bloco E & O):**
+   - [metrics.py](../../evaluation/metrics.py), [export_dashboard.py](../../evaluation/export_dashboard.py) e [canonical_v2.py](../../evaluation/canonical_v2.py) oferecem consumo direto do JSONL v2 (`--canonical-jsonl`), indicadores do Bloco O, score composto renormalizado para ausência de custo, `summarize_by_cache_mode`, `summarize_by_difficulty`, `--export-portal` e geração de tabelas `booktabs` (`--export-latex`).
+5. **Análise de Falhas, Humildade Epistêmica e Cobertura de 25 Tarefas (`TASK E8`):**
+   - [rubric_auto.py](../../evaluation/rubric_auto.py) cobre 25 tarefas (`DEV-001` a `DEV-020` em [tasks.json](../../evaluation/tasks.json) / [tasks_extended.json](../../evaluation/tasks_extended.json) e `BLIND-001` a `BLIND-005`), incluindo escrita autorizada (`allow_writes=True`) e corpus SEI multi-documento (`RAG-01`/`RAG-02`).
+   - [error_analysis.py](../../evaluation/error_analysis.py) classifica falhas em 5 modos (`FAILURE_CATEGORIES`) e audita cumprimento da ressalva epistêmica em tarefas `busca_vazia`.
 
 ## Critério de conclusão
 

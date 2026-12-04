@@ -24,7 +24,7 @@ Esta máquina não tem PostgreSQL nem Docker. Os testes abaixo usam a fixture `e
 
 ## Resultado no CI
 
-Pendente do primeiro run do job `integration` nesta branch. O registro deve mostrar os testes acima executados, não pulados.
+[Run 47366555453](https://github.com/CIIA-DF/benchmark-ciia-hermes/actions/runs/47366555453) (04/12/2026, `workflow_dispatch` sobre `0587f66`): jobs quality, integration e portal aprovados. No job `integration`, com `postgres:17`, `test-backend` teve 534 aprovados e nenhum pulado, então os testes exclusivos de PostgreSQL do A7, do upgrade e do U+0000 rodaram; `test-integration` teve 57 aprovados e 14 pulados, que são os 14 cenários do I3 (proxy do portal sem `node_modules`), então o ciclo `pg_dump`/`pg_restore` também rodou.
 
 ## Não verificado
 

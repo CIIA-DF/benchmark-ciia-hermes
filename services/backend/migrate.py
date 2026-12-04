@@ -8,6 +8,8 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import MetaData, inspect, text
 
+from services.backend.tables import chunks, documents, processes
+
 
 def alembic_config() -> Config:
     return Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
@@ -23,8 +25,6 @@ def schema_revisions(connection) -> tuple[str | None, str]:
 
 
 def migrate(engine, revision="head", *, downgrade=False):
-    from services.backend.storage import chunks, documents, processes
-
     config = alembic_config()
     with engine.begin() as connection:
         if engine.dialect.name == "postgresql":

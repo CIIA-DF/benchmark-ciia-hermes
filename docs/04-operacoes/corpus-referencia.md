@@ -59,5 +59,6 @@ Uma consulta passa quando a busca devolve cada fonte esperada com `document_id`,
 | `pytest tests/backend/test_corpus_manifest.py -rs` | 7 aprovados (SQLite) |
 | `pytest tests/integration/test_reference_queries.py -rs` | 7 aprovados (SQLite, aplicação ASGI em processo) |
 | `ruff check`, `ruff format --check`, `scripts.validate_repository` | aprovados |
+| CI, [run 47372198608](https://github.com/CIIA-DF/benchmark-ciia-hermes/actions/runs/47372198608) (`workflow_dispatch` sobre `114ddad`) | quality, integration e portal aprovados; no PostgreSQL 17, `test-backend` com 536 aprovados e `test-integration` com 54 aprovados e 14 pulados (I3) |
 
 Não verificado: importação de exportação real (depende de Documentos), as 10 consultas reais (dependem da Metodologia) e o verificador contra um servidor HTTP em execução.

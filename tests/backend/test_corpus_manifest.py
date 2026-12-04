@@ -58,7 +58,10 @@ def test_changed_document_changes_corpus_hash(engine, corpus):
 def test_unknown_version_is_error(engine, capsys):
     with pytest.raises(UnknownCorpusVersion):
         build_manifest(engine, "nao-existe")
-    assert main(["nao-existe", "--database-url", str(engine.url)]) == 1
+    assert (
+        main(["nao-existe", "--database-url", engine.url.render_as_string(hide_password=False)])
+        == 1
+    )
     assert "desconhecida" in capsys.readouterr().err
 
 

@@ -1,6 +1,7 @@
 """Demonstração verificável, local ou via API HTTP; somente corpus fictício."""
 
 import argparse
+import asyncio
 import json
 import os
 import secrets
@@ -11,7 +12,9 @@ from uuid import uuid4
 import httpx
 from fastapi.testclient import TestClient
 
-from contracts.models import ProcessResult, SearchResult
+from agents.simulation import SimulationAdapter
+from agents.worker import execute
+from contracts.execution import ClaimedRun
 from pipelines.documents.ingest import chunk_document, load_fixture
 from scripts.checklist import import_checklist
 from services.backend.app import create_app
@@ -39,7 +42,59 @@ def seed() -> int:
         engine.dispose()
 
 
+def _await_worker(client, headers, run_id) -> dict:
+    # Um worker já ativo pode ter reservado a verificação; nunca assumir outra tarefa.
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        state = client.get(f"/runs/{run_id}", headers=headers)
+        state.raise_for_status()
+        if state.json()["status"] == "succeeded":
+            return state.json()
+        if state.json()["status"] in {"failed", "timed_out"}:
+            raise RuntimeError("Worker não concluiu a verificação da demo.")
+        time.sleep(0.2)
+    raise RuntimeError("A verificação continua em execução; consulte o run_id no portal.")
+
+
+def _async_client(client, worker_token) -> httpx.AsyncClient:
+    # TestClient já executou o lifespan; o ASGITransport reutiliza a mesma aplicação (e o
+    # mesmo estado/banco) sem iniciar outro servidor. Em modo HTTP basta a mesma base_url.
+    headers = {"Authorization": f"Bearer {worker_token}"}
+    app = getattr(client, "app", None)
+    if app is not None:
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://testserver",
+            headers=headers,
+            timeout=15,
+        )
+    return httpx.AsyncClient(base_url=str(client.base_url), headers=headers, timeout=15)
+
+
+async def _simulate(async_client, claim) -> None:
+    execution = ClaimedRun.model_validate(claim)
+    await execute(async_client, execution, SimulationAdapter())
+
+
+def _run_simulation(client, worker_token, claim) -> None:
+    async def go():
+        async with _async_client(client, worker_token) as async_client:
+            await _simulate(async_client, claim)
+
+    asyncio.run(go())
+
+
+def _check_evidence(run) -> None:
+    result = run["result"]
+    used = {call["tool"] for call in result["experiment"]["tool_calls"]}
+    if not result["sources"] or not {"consultar_processo", "buscar_documentos"} <= used:
+        raise RuntimeError("A run da demo não registrou evidências do processo.")
+    if run["context"]["process_id"] != result["experiment"]["process_id"]:
+        raise RuntimeError("A run da demo registrou evidência de outro processo.")
+
+
 def verify(client, operator_token, worker_token) -> dict:
+    operator = {"Authorization": f"Bearer {operator_token}"}
     scope = {
         "process_id": "PROC-DEMO-001",
         "corpus_version": "synthetic-v1",
@@ -47,7 +102,7 @@ def verify(client, operator_token, worker_token) -> dict:
     }
     response = client.post(
         "/runs",
-        headers={"Authorization": f"Bearer {operator_token}"},
+        headers=operator,
         json={
             **scope,
             "task": "Conferência da base fictícia",
@@ -56,47 +111,23 @@ def verify(client, operator_token, worker_token) -> dict:
         },
     )
     response.raise_for_status()
-    created_run_id = response.json()["run_id"]
+    run_id = response.json()["run_id"]
     response = client.post(
         "/runs/claim",
         headers={"Authorization": f"Bearer {worker_token}"},
-        json={"executor": "simulation", "run_id": created_run_id},
+        json={"executor": "simulation", "run_id": run_id},
     )
     response.raise_for_status()
     if response.status_code == 204:
-        # Um worker já ativo pode ter reservado a verificação; nunca assumir outra tarefa.
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
-            state = client.get(
-                f"/runs/{created_run_id}", headers={"Authorization": f"Bearer {operator_token}"}
-            )
-            state.raise_for_status()
-            if state.json()["status"] == "succeeded":
-                return {"verification_run": state.json()}
-            if state.json()["status"] in {"failed", "timed_out"}:
-                raise RuntimeError("Worker não concluiu a verificação da demo.")
-            time.sleep(0.2)
-        raise RuntimeError("A verificação continua em execução; consulte o run_id no portal.")
+        return {"verification_run": _await_worker(client, operator, run_id)}
     claim = response.json()
-    context = claim["context"]
-    headers = {"Authorization": f"Bearer {worker_token}", "X-Run-Token": claim["run_token"]}
-    response = client.post("/tools/consultar_processo", json=context, headers=headers)
-    response.raise_for_status()
-    process = ProcessResult.model_validate(response.json())
-    response = client.post(
-        "/tools/buscar_documentos", json={**context, "query": "material"}, headers=headers
-    )
-    response.raise_for_status()
-    results = SearchResult.model_validate(response.json())
-    if not results.items or any(item.process_id != context["process_id"] for item in results.items):
-        raise RuntimeError("A busca não retornou evidências válidas para o processo.")
-    response = client.post(
-        f"/runs/{context['run_id']}/result",
-        headers=headers,
-        json={"status": "failed", "error_code": "adapter_error"},
-    )
-    response.raise_for_status()
-    return {"process": process.model_dump(mode="json"), "search": results.model_dump(mode="json")}
+    _run_simulation(client, worker_token, claim)
+    state = client.get(f"/runs/{run_id}", headers=operator)
+    state.raise_for_status()
+    if state.json()["status"] != "succeeded":
+        raise RuntimeError(f"A run da demo terminou como {state.json()['status']}.")
+    _check_evidence(state.json())
+    return {"verification_run": state.json()}
 
 
 def main():

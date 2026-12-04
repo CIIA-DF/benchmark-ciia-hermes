@@ -1,4 +1,5 @@
 import os
+import shutil
 from uuid import uuid4
 
 import pytest
@@ -23,12 +24,28 @@ def corpus():
     return process, document
 
 
+@pytest.fixture(scope="session")
+def migrated_sqlite_template(tmp_path_factory):
+    """Banco SQLite migrado até o head uma única vez por sessão.
+
+    Cada teste recebe uma cópia do arquivo, em vez de repetir todas as revisões Alembic. O
+    upgrade real continua coberto por tests/backend/test_migrations.py e pelos testes de legado.
+    """
+    path = tmp_path_factory.mktemp("sqlite-template") / "template.db"
+    database = make_engine(f"sqlite:///{path}")
+    initialize(database)
+    database.dispose()  # fecha conexões e deixa o arquivo íntegro antes de ser copiado
+    return path
+
+
 @pytest.fixture
-def engine(tmp_path):
+def engine(tmp_path, request):
     base = os.getenv("TEST_DATABASE_URL")
     if base is None:
-        database = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
-        initialize(database)
+        target = tmp_path / "test.db"
+        template = request.getfixturevalue("migrated_sqlite_template")
+        shutil.copyfile(template, target)
+        database = make_engine(f"sqlite:///{target}")
         yield database
         database.dispose()
         return

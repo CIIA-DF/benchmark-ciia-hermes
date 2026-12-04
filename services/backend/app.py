@@ -64,7 +64,7 @@ from services.backend.experiments import ExperimentRecords
 from services.backend.http_boundary import HTTPBoundary
 from services.backend.migrate import schema_revisions
 from services.backend.storage import initialize, make_engine
-from services.backend.streaming import LeasedStreamingResponse
+from services.backend.streaming import POLL_MIN_SECONDS, LeasedStreamingResponse, next_poll_delay
 from services.backend.tools import CALL_ID, ToolService
 
 logger = logging.getLogger(__name__)
@@ -581,7 +581,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         async def generate():
             nonlocal cursor
             last_ping = last_renew = time.monotonic()
-            last_maintenance = None
+            last_maintenance, delay = None, POLL_MIN_SECONDS
             while not await request.is_disconnected():
                 try:
                     # Autenticação e escopo (owned_run em read_events) a cada tick; escritas
@@ -629,7 +629,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 if time.monotonic() - last_ping > 10:
                     yield ": heartbeat\n\n"
                     last_ping = time.monotonic()
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(delay := next_poll_delay(delay, bool(items)))
 
         return LeasedStreamingResponse(
             generate(),

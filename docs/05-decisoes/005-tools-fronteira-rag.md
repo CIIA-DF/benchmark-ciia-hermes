@@ -21,3 +21,4 @@ A substituição da recuperação exige testes de fontes/filtros e revisão de R
 Não implica implementar OCR, embeddings ou mudar os schemas documentais.
 
 Ver [TDD](../02-arquitetura/backend-tdd.md). Complementa o ADR 004; não o substitui.
+A importação da saída do parser RAG e a manutenção da busca literal nesta coleta estão propostas na [ADR 012](012-importacao-rag-busca-literal.md).

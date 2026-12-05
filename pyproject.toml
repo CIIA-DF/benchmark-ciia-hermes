@@ -26,6 +26,7 @@ dev = [
     "diff-cover>=9,<10",
     "pytest-randomly>=3,<5",
     "mutmut>=3.10,<4",
+    "mypy>=1,<2",
 ]
 
 [tool.uv]
@@ -35,6 +36,15 @@ package = false
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+
+[tool.mypy]
+# Informativo (review.md, seção 8, item 8): `scripts.dev check` imprime a contagem, sem barrar.
+python_version = "3.12"
+files = ["services/backend"]
+plugins = ["pydantic.mypy"]
+explicit_package_bases = true
+mypy_path = "."
+cache_dir = ".mypy_cache"
 
 [tool.coverage.run]
 source = ["services/backend"]

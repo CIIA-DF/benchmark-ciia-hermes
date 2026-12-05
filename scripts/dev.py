@@ -13,6 +13,16 @@ def run(*command: str):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def report_mypy():
+    """mypy em services/backend (review.md, seção 8): informativo, só imprime a linha de base."""
+    result = subprocess.run(
+        (sys.executable, "-m", "mypy"), cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    print(result.stdout, end="")
+    print(result.stderr, end="", file=sys.stderr)
+    print(f"mypy (informativo, não barra o check): código de saída {result.returncode}.")
+
+
 def run_mutation():
     """Mutação sob demanda (review.md, seção 2): configuração em [tool.mutmut]; não é gate de CI."""
     try:
@@ -102,6 +112,7 @@ def main():
             run(python, "-m", "ruff", "format", "--check", ".")
             run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
+            report_mypy()
             run(python, "-m", "pytest")
         elif args.command == "test-coverage":
             run(

@@ -191,8 +191,8 @@ Leitura:
 | Tempo do estágio de commit | Feedback rápido mantém a integração contínua | Humble e Farley (2010) | 105 s (4 workers) |
 | Complexidade cognitiva | Penaliza aninhamento, onde a CC é cega | Campbell (2018) | Não medida (SonarQube/`complexipy`) |
 | Hotspots (churn × complexidade) | Prioriza refatoração onde o código muda | Tornhill (2015) | `execution.py`, `app.py` |
-| Verificação de tipos | Pega erros de contrato antes dos testes | — | Ausente (sem mypy/pyright) |
-| Vulnerabilidades em dependências | Segurança da cadeia de suprimentos | OWASP | Ausente (sem `pip-audit`) |
+| Verificação de tipos | Pega erros de contrato antes dos testes | — | `mypy` informativo: 14 erros em 8 arquivos (05/12/2026); não barra |
+| Vulnerabilidades em dependências | Segurança da cadeia de suprimentos | OWASP | `pip-audit` no job `quality`: 0 vulnerabilidades conhecidas (05/12/2026); barra |
 | DORA: frequência de deploy, lead time, taxa de falha de mudança, tempo de restauração | Indicadores de entrega correlacionados a desempenho | Forsgren, Humble e Kim (2018) | Não aplicável hoje: promoção para `production` só pela coordenação |
 | SPACE | Produtividade não se mede por uma métrica só | Forsgren et al. (2021) | Fora do escopo técnico deste review |
 
@@ -236,6 +236,8 @@ Já barram no PR (`ci.yml`): `ruff check`, `ruff format --check`, `validate_repo
 **Atualização de 04/12/2026 (cobertura):** cobertura de linhas + ramos ≥ 94% passou a barrar o job `integration` via `uv run --locked python -m scripts.dev test-coverage` (`pytest-cov`, `--cov-branch --cov-fail-under=94`). A cobertura do diff (`diff-cover coverage.xml --fail-under=90`) roda no mesmo job em modo informativo (`continue-on-error: true`) até 18/12/2026; após calibração, deve passar a bloquear.
 
 **Atualização de 05/12/2026 (complexidade e tamanho):** o `ruff` passou a barrar `C901` (`max-complexity = 15`) e `PLR0915` (`max-statements = 60`) em `services/backend/`; as outras frentes ficam fora do gate por `per-file-ignores`. Pela contagem do `ruff` (McCabe sem somar operadores booleanos, ao contrário do `radon`), só `app.create_app` (69) e `HTTPBoundary.__call__` (17) passam de 15; ambas têm `# noqa` datado (revisar até 05/01/2027), única exceção aceita à catraca de "nenhum noqa novo". `tests/backend/test_module_size.py` barra `app.py` acima de 827 linhas, `execution.py` acima de 1.286 e os demais módulos acima de 400. O alerta em 10 continua sendo revisão com `radon`, porque o `ruff` aceita um só limite.
+
+**Atualização de 05/12/2026 (tipos e vulnerabilidades):** `mypy` (1.20.2, plugin `pydantic.mypy`, `[tool.mypy]` em `pyproject.toml`) roda em `services/backend` dentro de `scripts.dev check` em modo informativo: imprime o resultado e não barra. Linha de base: **14 erros em 8 arquivos** (o `mypy` segue o import de `contracts/execution.py`), sem erro de import ausente. Categorias: `operator` 5 (todos em `experiments.py:112`, comparação de uniões), `arg-type` 4, `attr-defined` 2 (`artifact_integrity.py`, `BaseModel` sem os campos), `return-value` 1 (`migrate.py`), `assignment` 1 (`contracts/execution.py:140`, `Literal` mais largo que a classe base), `method-assign` 1 (`app.py:826`). Nenhum código de produção foi alterado; a correção e a promoção a gate (catraca: não aumentar a contagem) ficam para PR próprio. O job `quality` passou a rodar `uv export --format requirements-txt --no-hashes --locked --no-emit-project` seguido de `uvx pip-audit==2.10.1 --disable-pip --no-deps` (276 linhas exportadas, dev incluído): **nenhuma vulnerabilidade conhecida**, portanto o passo é bloqueante. `--no-deps` é exigido por `--disable-pip` sem hashes; o export do lock já traz todas as dependências fixadas.
 
 ### Como implementar (cada item é um PR próprio, revisado pela coordenação)
 

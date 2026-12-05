@@ -18,7 +18,7 @@ class HTTPBoundary:
     def __init__(self, app: ASGIApp):
         self.app = app
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:  # noqa: C901 (revisar até 05/01/2027)
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

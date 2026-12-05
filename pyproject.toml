@@ -45,9 +45,22 @@ skip_covered = true
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+# Cópias locais não versionadas (diagnósticos antigos) não entram no lint.
+extend-exclude = ["tmp"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "C901", "PLR0915"]
+
+[tool.ruff.lint.mccabe]
+# review.md, seção 9: limite absoluto 15; função nova deve ficar em 10 (revisão).
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-statements = 60
+
+[tool.ruff.lint.per-file-ignores]
+# Gate de complexidade e tamanho só para o backend; as demais frentes decidem o seu.
+"!services/backend/**" = ["C901", "PLR0915"]
 
 [tool.importlinter]
 root_package = "services"

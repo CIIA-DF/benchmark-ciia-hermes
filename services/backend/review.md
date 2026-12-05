@@ -215,6 +215,8 @@ Já barram no PR (`ci.yml`): `ruff check`, `ruff format --check`, `validate_repo
 
 **Atualização de 04/12/2026 (cobertura):** cobertura de linhas + ramos ≥ 94% passou a barrar o job `integration` via `uv run --locked python -m scripts.dev test-coverage` (`pytest-cov`, `--cov-branch --cov-fail-under=94`). A cobertura do diff (`diff-cover coverage.xml --fail-under=90`) roda no mesmo job em modo informativo (`continue-on-error: true`) até 18/12/2026; após calibração, deve passar a bloquear.
 
+**Atualização de 05/12/2026 (complexidade e tamanho):** o `ruff` passou a barrar `C901` (`max-complexity = 15`) e `PLR0915` (`max-statements = 60`) em `services/backend/`; as outras frentes ficam fora do gate por `per-file-ignores`. Pela contagem do `ruff` (McCabe sem somar operadores booleanos, ao contrário do `radon`), só `app.create_app` (69) e `HTTPBoundary.__call__` (17) passam de 15; ambas têm `# noqa` datado (revisar até 05/01/2027), única exceção aceita à catraca de "nenhum noqa novo". `tests/backend/test_module_size.py` barra `app.py` acima de 827 linhas, `execution.py` acima de 1.286 e os demais módulos acima de 400. O alerta em 10 continua sendo revisão com `radon`, porque o `ruff` aceita um só limite.
+
 ### Como implementar (cada item é um PR próprio, revisado pela coordenação)
 
 1. **Cobertura:** `pytest-cov` no grupo `dev` e `--cov-branch --cov-fail-under=94` no job `integration`. Para a cobertura do diff, `diff-cover` sobre o `coverage.xml` com `--fail-under=90`.

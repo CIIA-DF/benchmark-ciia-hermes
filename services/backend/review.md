@@ -74,6 +74,24 @@ Leitura: escores de mutação são comparáveis só dentro do mesmo conjunto de 
 
 **Meta sugerida:** rodar mutação (por exemplo `mutmut` ou `cosmic-ray`) semanalmente ou sob demanda nos módulos de integridade, autorização e execução; escore ≥ 85% nesses módulos e nenhum sobrevivente novo sem justificativa nas linhas alteradas pelo PR. Não colocar como gate de todo push: o custo é alto (aqui, ~20 s por mutante).
 
+### Como rodar (05/12/2026)
+
+Ferramenta: `mutmut` 3.10.0 (grupo `dev`; configuração em `[tool.mutmut]` no `pyproject.toml`, restrita a `result_integrity.py`, `artifact_integrity.py`, `http_boundary.py`, `auth.py` e `execution.py`, com `tests/backend` como seleção de testes).
+
+```bash
+uv run --locked python -m scripts.dev mutation        # mutmut run + resumo (mutmut results)
+uv run --locked mutmut run "services.backend.result_integrity*"   # filtra por nome de mutante (ver nota abaixo)
+uv run --locked mutmut show <nome-do-mutante>          # diff do sobrevivente
+```
+
+- **Duração (estimativa):** a configuração gera 3 858 mutantes nos cinco módulos. Medido no Windows desta máquina, com 7 arquivos de teste e `spawn`: cerca de 7 mutantes por minuto (63 em ~9 min), o que projeta cerca de 9 horas para tudo; a suíte `tests/backend` completa levou mais de 9 minutos só para chegar a 25%, então o ciclo com `tests/backend` inteiro é bem mais lento. Os valores acima são estimativas, não uma execução completa. Em Linux/WSL (`fork`) tende a ser menor. Rode por módulo, fora do horário de trabalho.
+- **Verificado em 05/12/2026 (parcial):** execução interrompida após 63 de 3 858 mutantes, só de `validate_experiment_history` (`result_integrity.py`), com 7 arquivos de teste (a2, f5, f6, experiment_runs, p10_unobserved, p3_nul_text, compat): 57 mortos, 6 sobreviventes (`x_validate_experiment_history__mutmut_8, 17, 38, 51, 52, 53`). A amostra é pequena e enviesada (os primeiros mutantes da função); não é um escore do módulo.
+- **Plataforma:** o `mutmut` 3.10 usa `fork` em Linux/macOS e cai para `spawn` (um processo novo por mutante, mais lento) no Windows; a configuração é a mesma. Os módulos mutados ficam em `mutants/` (ignorado pelo Git e pelo `validate_repository`).
+- **Filtro por módulo:** na rodada de 05/12 o filtro por nome não reduziu a geração (os 3 858 mutantes dos cinco módulos foram gerados); se restringe a execução não foi confirmado, porque a rodada foi interrompida. Para um módulo só, reduza `only_mutate` localmente.
+- **Como ler:** `mutmut results` lista os sobreviventes (`survived`) e também os ainda não checados (`not checked`), então o resumo é longo numa rodada parcial; `mutmut show <nome>` mostra o diff aplicado. `killed` é bom; `timeout` conta como morto; `no tests` indica linha sem teste que a exercite. Para cada sobrevivente, decida entre (a) teste faltando, (b) mutante equivalente (justificar no PR) ou (c) condição redundante (simplificar o código).
+- **Regra:** sobrevivente em `result_integrity.py` ganha um teste que o mata, no padrão do B1 (`tests/backend/test_integrity_mutants.py`). Nos demais módulos, justificar ou cobrir os sobreviventes das linhas alteradas pelo PR; meta de escore ≥ 85% (seção acima).
+- **Agendamento:** não há workflow agendado. Criá-lo exige aprovação da coordenação, porque `scripts/validate_repository.py` limita o `ci.yml` aos jobs `quality`, `integration` e `portal`. Nenhum workflow foi criado; a mutação continua sob demanda.
+
 ## 3. Testes de regressão
 
 O backend já segue a prática de "teste que reproduz o defeito antes da correção" (Beck, 2002; Feathers, 2004):

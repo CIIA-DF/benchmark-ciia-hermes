@@ -13,6 +13,15 @@ def run(*command: str):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def run_mutation():
+    """Mutação sob demanda (review.md, seção 2): configuração em [tool.mutmut]; não é gate de CI."""
+    try:
+        run(sys.executable, "-m", "mutmut", "run")
+    finally:
+        # Sobreviventes são o resultado esperado; o resumo é impresso mesmo se o run falhar.
+        subprocess.run((sys.executable, "-m", "mutmut", "results"), cwd=ROOT, check=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -28,6 +37,7 @@ def main():
             "test-documents",
             "test-integration",
             "test-coverage",
+            "mutation",
             "serve",
         ],
     )
@@ -106,6 +116,8 @@ def main():
                 "--cov-report=xml",
                 "--cov-fail-under=94",
             )
+        elif args.command == "mutation":
+            run_mutation()
         else:
             run(python, "-m", "pytest", "tests/" + args.command.removeprefix("test-"))
     except FileNotFoundError as exc:

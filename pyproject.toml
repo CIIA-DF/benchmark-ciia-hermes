@@ -25,6 +25,7 @@ dev = [
     "pytest-cov>=6,<8",
     "diff-cover>=9,<10",
     "pytest-randomly>=3,<5",
+    "mutmut>=3.10,<4",
 ]
 
 [tool.uv]
@@ -80,3 +81,29 @@ layers = [
     "services.backend.migrate",
     "services.backend.tables | services.backend.errors | services.backend.hashing",
 ]
+
+[tool.mutmut]
+# Mutação sob demanda (review.md, seção 2): só módulos de integridade, autorização e execução.
+# Chaves conferidas em mutmut 3.10.0 (mutmut/configuration.py). Roda a partir da raiz do repositório.
+source_paths = ["services"]
+only_mutate = [
+    "services/backend/result_integrity.py",
+    "services/backend/artifact_integrity.py",
+    "services/backend/http_boundary.py",
+    "services/backend/auth.py",
+    "services/backend/execution.py",
+]
+# Pacotes e arquivos que tests/backend importa ou lê (somente cópia; nada disso é mutado).
+also_copy = [
+    "agents",
+    "contracts",
+    "pipelines",
+    "scripts",
+    "examples",
+    "migrations",
+    "alembic.ini",
+    "docs",
+]
+# pytest-randomly embaralharia a ordem entre mutantes; testes de integração ficam de fora (custo).
+pytest_add_cli_args = ["-p", "no:randomly", "-p", "no:cacheprovider"]
+pytest_add_cli_args_test_selection = ["tests/backend"]

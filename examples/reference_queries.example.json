@@ -1,0 +1,28 @@
+{
+  "queries": [
+    {
+      "id": "REF-001",
+      "query": "oficina experimental",
+      "process_id": "PROC-DEMO-001",
+      "corpus_version": "synthetic-v1",
+      "requirements_version": "demo-v1",
+      "expected": [{"document_id": "DOC-DEMO-001", "page": 1, "start": 0, "end": 140}]
+    },
+    {
+      "id": "REF-002",
+      "query": "dezembro de 2026",
+      "process_id": "PROC-DEMO-001",
+      "corpus_version": "synthetic-v1",
+      "requirements_version": "demo-v1",
+      "expected": [{"document_id": "DOC-DEMO-001", "page": 2, "start": 0, "end": 140}]
+    },
+    {
+      "id": "REF-003",
+      "query": "durante a atividade",
+      "process_id": "PROC-DEMO-001",
+      "corpus_version": "synthetic-v1",
+      "requirements_version": "demo-v1",
+      "expected": [{"document_id": "DOC-DEMO-001", "page": 1, "start": 121, "end": 182}]
+    }
+  ]
+}

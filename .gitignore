@@ -28,3 +28,4 @@ coverage.xml
 # mutmut (mutação sob demanda)
 mutants/
 .mutmut-cache
+.mypy_cache/

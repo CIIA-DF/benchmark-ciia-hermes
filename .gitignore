@@ -24,3 +24,7 @@ evaluation/test_set_secret*.json
 coverage.xml
 .coverage
 .coverage.*
+
+# mutmut (mutação sob demanda)
+mutants/
+.mutmut-cache

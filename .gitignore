@@ -21,3 +21,11 @@ CLAUDE.local.md
 # Conjunto reservado / Blind test (Metodologia TASK E4)
 evaluation/test_set_secret/
 evaluation/test_set_secret*.json
+coverage.xml
+.coverage
+.coverage.*
+
+# mutmut (mutação sob demanda)
+mutants/
+.mutmut-cache
+.mypy_cache/

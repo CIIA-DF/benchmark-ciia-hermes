@@ -160,6 +160,8 @@ Leitura:
 
 **Meta sugerida:** 0 ciclos, verificado na CI com `import-linter` (contrato de camadas `app → tools/execution/experiments → integridade/auth/corpus → schema/storage → errors/hashing`) ou um teste simples sobre o grafo de imports.
 
+**Atualização (04/12/2026):** o ciclo `storage` ↔ `migrate` foi removido movendo `metadata` e as tabelas legadas (`processes`, `documents`, `chunks`) para `services/backend/tables.py`, sem imports internos; `storage` as reexporta. O contrato de camadas de `import-linter` (`[tool.importlinter]` em `pyproject.toml`) roda em `scripts.dev check`, portanto no job `quality`.
+
 ## 7. Métricas adicionais da literatura
 
 | Métrica | Por quê | Fonte | Situação no backend |

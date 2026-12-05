@@ -89,6 +89,7 @@ def main():
         elif args.command == "check":
             run(python, "-m", "ruff", "check", ".")
             run(python, "-m", "ruff", "format", "--check", ".")
+            run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
             run(python, "-m", "pytest")
         else:

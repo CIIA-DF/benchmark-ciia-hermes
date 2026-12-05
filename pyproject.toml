@@ -17,7 +17,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.11,<1", "pyyaml>=6,<7"]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+    "pyyaml>=6,<7",
+    "import-linter>=2,<3",
+]
 
 [tool.uv]
 package = false
@@ -33,3 +38,21 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.importlinter]
+root_package = "services"
+
+[[tool.importlinter.contracts]]
+name = "Camadas de services.backend (sem imports ascendentes nem ciclos)"
+type = "layers"
+layers = [
+    "services.backend.app",
+    "services.backend.tools",
+    "services.backend.execution",
+    "services.backend.experiments | services.backend.corpus | services.backend.tracking",
+    "services.backend.result_integrity",
+    "services.backend.artifact_integrity | services.backend.auth",
+    "services.backend.storage | services.backend.schema",
+    "services.backend.migrate",
+    "services.backend.tables | services.backend.errors | services.backend.hashing",
+]

@@ -4,12 +4,6 @@ import os
 from pathlib import Path
 
 from sqlalchemy import (
-    JSON,
-    Column,
-    ForeignKeyConstraint,
-    MetaData,
-    String,
-    Table,
     create_engine,
     event,
     insert,
@@ -18,40 +12,11 @@ from sqlalchemy import (
 from sqlalchemy.engine import URL, Engine
 
 from contracts.models import Chunk, Document, Process
-
-metadata = MetaData()
-processes = Table(
-    "processes",
-    metadata,
-    Column("process_id", String, primary_key=True),
-    Column("corpus_version", String, primary_key=True),
-    Column("payload", JSON, nullable=False),
-)
-documents = Table(
-    "documents",
-    metadata,
-    Column("process_id", String, primary_key=True),
-    Column("corpus_version", String, primary_key=True),
-    Column("document_id", String, primary_key=True),
-    Column("payload", JSON, nullable=False),
-    ForeignKeyConstraint(
-        ["process_id", "corpus_version"], ["processes.process_id", "processes.corpus_version"]
-    ),
-)
-chunks = Table(
-    "chunks",
-    metadata,
-    Column("chunk_id", String, primary_key=True),
-    Column("process_id", String, nullable=False, index=True),
-    Column("corpus_version", String, nullable=False),
-    Column("document_id", String, nullable=False),
-    Column("text", String, nullable=False),
-    Column("payload", JSON, nullable=False),
-    ForeignKeyConstraint(
-        ["process_id", "corpus_version", "document_id"],
-        ["documents.process_id", "documents.corpus_version", "documents.document_id"],
-    ),
-)
+from services.backend.migrate import migrate
+from services.backend.tables import chunks as chunks
+from services.backend.tables import documents as documents
+from services.backend.tables import metadata as metadata
+from services.backend.tables import processes as processes
 
 
 def make_engine(url: str | URL | None = None) -> Engine:
@@ -69,8 +34,6 @@ def make_engine(url: str | URL | None = None) -> Engine:
 
 
 def initialize(engine: Engine) -> None:
-    from services.backend.migrate import migrate
-
     migrate(engine)
 
 

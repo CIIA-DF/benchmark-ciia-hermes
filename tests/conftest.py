@@ -45,7 +45,9 @@ def engine(tmp_path, request):
         target = tmp_path / "test.db"
         template = request.getfixturevalue("migrated_sqlite_template")
         shutil.copyfile(template, target)
-        database = make_engine(f"sqlite:///{target}")
+        # timeout=30: sob carga (pytest -n N) os testes de concorrência disputam o único escritor
+        # do SQLite; o padrão de 5 s do pysqlite estourava com "database is locked" (503).
+        database = make_engine(f"sqlite:///{target}?timeout=30")
         yield database
         database.dispose()
         return

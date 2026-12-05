@@ -47,13 +47,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff # v6
         with:
           version: '0.11.13'
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run --locked python -m scripts.dev test-integration
-      - run: uv run --locked python -m scripts.dev test-backend
+      - run: uv run --locked python -m scripts.dev test-coverage
+      - name: Cobertura do diff (informativa)
+        continue-on-error: true
+        run: uv run --locked diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref || 'main' }} --fail-under=90
       - run: uv run --locked python -m scripts.dev demo
   portal:
     name: portal

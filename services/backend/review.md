@@ -181,7 +181,7 @@ Leitura:
 Cada item muda `pyproject.toml`/`uv.lock` ou a CI e, conforme `AGENTS.md`, deve ir como PR próprio com revisão da coordenação:
 
 1. **Testes que matam os sobreviventes** de `result_integrity.py`, `http_boundary.py` (limite de 1 MiB) e `artifact_integrity.py`, incluindo as linhas 79-81 e 121 sem cobertura. Não muda dependência; maior ganho imediato.
-2. **Cobertura como gate**: `pytest-cov` no grupo `dev`, `--cov-branch --cov-fail-under=90` no job `integration` e relatório de cobertura do diff no PR.
+2. **Cobertura como gate**: `pytest-cov` no grupo `dev`, `--cov-branch --cov-fail-under=90` no job `integration` e relatório de cobertura do diff no PR. *(Implementado em 04/12/2026 com limite de 94%: `scripts.dev test-coverage`; ver seção 9.)*
 3. **Complexidade como gate**: `C901` no ruff com `max-complexity = 15` e lista de exceções datada.
 4. **Grafo sem ciclos**: remover o ciclo `storage` ↔ `migrate` e adicionar `import-linter`.
 5. **Isolamento dos 14 testes** que falham no PostgreSQL compartilhado, seguido de `pytest-randomly` para revelar dependências de ordem.
@@ -212,6 +212,8 @@ Os limites de cobertura e mutação seguem Arguelles et al. (2020) e o item 2; o
 ### O que já barra hoje e o que falta
 
 Já barram no PR (`ci.yml`): `ruff check`, `ruff format --check`, `validate_repository` e `pytest`. Faltam cobertura, complexidade, ciclos de dependência, tamanho e mutação. Todos são só propostas: nenhum está configurado.
+
+**Atualização de 04/12/2026 (cobertura):** cobertura de linhas + ramos ≥ 94% passou a barrar o job `integration` via `uv run --locked python -m scripts.dev test-coverage` (`pytest-cov`, `--cov-branch --cov-fail-under=94`). A cobertura do diff (`diff-cover coverage.xml --fail-under=90`) roda no mesmo job em modo informativo (`continue-on-error: true`) até 18/12/2026; após calibração, deve passar a bloquear.
 
 ### Como implementar (cada item é um PR próprio, revisado pela coordenação)
 

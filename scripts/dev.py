@@ -27,6 +27,7 @@ def main():
             "test-backend",
             "test-documents",
             "test-integration",
+            "test-coverage",
             "serve",
         ],
     )
@@ -92,6 +93,19 @@ def main():
             run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
             run(python, "-m", "pytest")
+        elif args.command == "test-coverage":
+            run(
+                python,
+                "-m",
+                "pytest",
+                "tests/backend",
+                "tests/integration",
+                "--cov=services/backend",
+                "--cov-branch",
+                "--cov-report=term-missing:skip-covered",
+                "--cov-report=xml",
+                "--cov-fail-under=94",
+            )
         else:
             run(python, "-m", "pytest", "tests/" + args.command.removeprefix("test-"))
     except FileNotFoundError as exc:

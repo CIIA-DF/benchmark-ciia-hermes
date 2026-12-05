@@ -24,6 +24,7 @@ dev = [
     "import-linter>=2,<3",
     "pytest-cov>=6,<8",
     "diff-cover>=9,<10",
+    "pytest-randomly>=3,<5",
 ]
 
 [tool.uv]

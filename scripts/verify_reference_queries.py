@@ -2,8 +2,9 @@
 
 Somente consome a API HTTP existente; não escreve em corpus nem altera contratos. As tools exigem
 contexto de execução (run), então cada item abre um run de benchmark com o token de operador,
-reserva-o com o token de worker, consulta as tools e encerra o run como `succeeded`. A busca é
-literal (ADR 012): a consulta deve ser substring do texto, sem semântica ou ranking.
+reserva-o com o token de worker e consulta as tools. Como a sonda não executa um agente,
+o run técnico é encerrado como `failed` e o veredito de recuperação fica no relatório.
+O Backend escolhe o modo. A busca literal segue como padrão da ADR 012.
 
 Uso:
     VERIFY_OPERATOR_TOKEN=... VERIFY_WORKER_TOKEN=... \\
@@ -31,7 +32,8 @@ Para cada fonte esperada, a busca deve trazer um trecho com os mesmos document_i
 end; `ler_documento` deve devolver a página, e o recorte `texto[start:end]` deve coincidir com o
 texto do trecho. Saída: uma linha JSON por consulta (`id`, `result`, `problems`) e uma linha final
 `{"summary": ...}`. Código de saída 0 somente se todas passarem. Problemas citam tamanhos e hash
-curto, nunca o texto do documento.
+curto, nunca o texto do documento. Use `--limit` para fixar K e `--report` para gravar posições,
+latência e métricas num arquivo novo e privado, sem imprimir as referências no console.
 """
 
 import argparse
@@ -39,7 +41,9 @@ import hashlib
 import json
 import os
 import sys
+import time
 from pathlib import Path
+from statistics import fmean, median
 from uuid import uuid4
 
 import httpx
@@ -104,7 +108,15 @@ def _open_run(client, operator, worker, executor, item, requirements_version):
 
 
 def verify_item(
-    client, operator, worker, item, *, executor="simulation", requirements_version="demo-v1"
+    client,
+    operator,
+    worker,
+    item,
+    *,
+    executor="simulation",
+    requirements_version="demo-v1",
+    limit=SEARCH_LIMIT,
+    details=False,
 ):
     """Verifica um item. `client` precisa de `.post` no estilo httpx/TestClient (JSON, headers)."""
     problems: list[str] = []
@@ -114,37 +126,61 @@ def verify_item(
     if error:
         return {"id": item["id"], "result": "fail", "problems": [error]}
     try:
+        started = time.perf_counter()
         searched = client.post(
             "/tools/buscar_documentos",
             headers=headers,
-            json={**context, "query": item["query"], "limit": SEARCH_LIMIT},
+            json={**context, "query": item["query"], "limit": limit},
         )
+        latency_ms = (time.perf_counter() - started) * 1000
         hits = searched.json().get("items", []) if searched.status_code == 200 else None
         if hits is None:
             problems.append(f"buscar_documentos falhou (HTTP {searched.status_code})")
             hits = []
+        ranks = []
         for source in item["expected"]:
             label = f"{source['document_id']} p{source['page']} [{source['start']}:{source['end']}]"
-            match = next(
+            rank = next(
                 (
-                    hit
-                    for hit in hits
+                    position
+                    for position, hit in enumerate(hits, 1)
                     if (hit["document_id"], hit["page"], hit["start"], hit["end"])
                     == (source["document_id"], source["page"], source["start"], source["end"])
                 ),
                 None,
             )
-            if match is None:
+            if rank is None:
                 problems.append(f"fonte {label} ausente da busca ({len(hits)} trechos devolvidos)")
+            else:
+                ranks.append(rank)
+            match = hits[rank - 1] if rank is not None else None
             problems += _check_reading(client, headers, context, source, label, match)
     finally:
-        # Encerra o run para não deixar execução reservada; falha aqui não altera o veredicto.
-        client.post(
+        closed = client.post(
             f"/runs/{run_id}/result",
             headers=headers,
-            json={"status": "succeeded", "answer": "Verificação de consultas concluída."},
+            json={"status": "failed", "answer": "Sonda de recuperação sem inferência de agente."},
         )
-    return {"id": item["id"], "result": "fail" if problems else "ok", "problems": problems}
+        if closed.status_code != 200:
+            problems.append(f"encerramento da sonda recusado (HTTP {closed.status_code})")
+    result = {"id": item["id"], "result": "fail" if problems else "ok", "problems": problems}
+    if details:
+        result.update(
+            latency_ms=round(latency_ms, 3),
+            ranks=ranks,
+            retrieved=[
+                {key: hit[key] for key in ("chunk_id", "document_id", "page", "start", "end")}
+                for hit in hits
+            ],
+            metrics={
+                "hit": int(bool(ranks)),
+                "recall": len(ranks) / len(item["expected"]),
+                "reciprocal_rank": 1 / min(ranks) if ranks else 0.0,
+            }
+            if searched.status_code == 200
+            else None,
+        )
+    return result
 
 
 def _check_reading(client, headers, context, source, label, match) -> list[str]:
@@ -182,6 +218,10 @@ def main(argv=None) -> int:
     parser.add_argument("--worker-token-env", default="VERIFY_WORKER_TOKEN")
     parser.add_argument("--executor", default="simulation")
     parser.add_argument("--requirements-version", default="demo-v1")
+    parser.add_argument("--limit", type=int, choices=range(1, 21), default=SEARCH_LIMIT)
+    parser.add_argument(
+        "--report", type=Path, help="Relatório privado novo com resultados e métricas"
+    )
     args = parser.parse_args(argv)
     tokens = [os.environ.get(name) for name in (args.operator_token_env, args.worker_token_env)]
     if not all(tokens):
@@ -193,7 +233,7 @@ def main(argv=None) -> int:
     items = load_queries(args.queries)
     operator, worker = ({"Authorization": f"Bearer {token}"} for token in tokens)
     results = []
-    with httpx.Client(base_url=args.url, timeout=30) as client:
+    with httpx.Client(base_url=args.url, timeout=60) as client:
         for item in items:
             result = verify_item(
                 client,
@@ -202,15 +242,30 @@ def main(argv=None) -> int:
                 item,
                 executor=args.executor,
                 requirements_version=args.requirements_version,
+                limit=args.limit,
+                details=args.report is not None,
             )
             results.append(result)
-            print(json.dumps(result, ensure_ascii=False))
+            if args.report is None:
+                print(json.dumps(result, ensure_ascii=False))
     failed = sum(result["result"] != "ok" for result in results)
-    print(
-        json.dumps(
-            {"summary": {"total": len(results), "ok": len(results) - failed, "fail": failed}}
-        )
-    )
+    summary = {"total": len(results), "ok": len(results) - failed, "fail": failed}
+    if args.report is not None:
+        valid = [result for result in results if result.get("metrics") is not None]
+        if valid:
+            summary.update(
+                measured=len(valid),
+                k=args.limit,
+                hit_rate_at_k=fmean(row["metrics"]["hit"] for row in valid),
+                recall_at_k=fmean(row["metrics"]["recall"] for row in valid),
+                mrr_at_k=fmean(row["metrics"]["reciprocal_rank"] for row in valid),
+                median_latency_ms=median(row["latency_ms"] for row in valid),
+            )
+        with args.report.open("x", encoding="utf-8") as stream:
+            json.dump(
+                {"summary": summary, "results": results}, stream, indent=2, ensure_ascii=False
+            )
+    print(json.dumps({"summary": summary}))
     return 1 if failed else 0
 
 

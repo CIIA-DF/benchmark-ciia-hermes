@@ -1,11 +1,12 @@
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.config import EmbeddingSpec, RetrievalMode
 
 PROCESS_PATTERN = r"[0-9]{5}-[0-9]{8}/[0-9]{4}-[0-9]{2}"
 DOCUMENT_PATTERN = r"[0-9]{6,10}"
+CORPUS_SCOPE_PATTERN = r"^tool:[a-f0-9]{64}$"
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 ProcessNumber = Annotated[str, StringConstraints(pattern=f"^{PROCESS_PATTERN}$")]
 DocumentNumber = Annotated[str, StringConstraints(pattern=f"^{DOCUMENT_PATTERN}$")]
@@ -19,6 +20,13 @@ class QueryRequest(BaseModel):
     processo_sei: ProcessNumber | None = None
     documento_sei_id: DocumentNumber | None = None
     mode: RetrievalMode | None = None
+    corpus_scope: str | None = Field(None, pattern=CORPUS_SCOPE_PATTERN)
+
+    @model_validator(mode="after")
+    def validate_scope(self) -> Self:
+        if self.corpus_scope is not None and self.processo_sei is not None:
+            raise ValueError("Use um escopo canônico ou um processo SEI.")
+        return self
 
 
 class Evidence(BaseModel):
@@ -49,3 +57,4 @@ class QueryResponse(BaseModel):
     rerank_candidate_k: int | None = None
     rerank_max_tokens: int | None = None
     results: list[Evidence]
+    corpus_scope: str | None = None

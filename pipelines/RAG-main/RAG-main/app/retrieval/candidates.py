@@ -18,8 +18,12 @@ def candidate_query(request: QueryRequest):
         .select_from(Chunk)
         .join(Document)
     )
-    if request.processo_sei is not None:
+    if request.corpus_scope is not None:
+        statement = statement.where(Document.processo_sei == request.corpus_scope)
+    elif request.processo_sei is not None:
         statement = statement.where(Document.processo_sei == request.processo_sei)
+    else:
+        statement = statement.where(~Document.processo_sei.startswith("tool:"))
     if request.documento_sei_id is not None:
         statement = statement.where(Document.documento_sei_id == request.documento_sei_id)
     return statement

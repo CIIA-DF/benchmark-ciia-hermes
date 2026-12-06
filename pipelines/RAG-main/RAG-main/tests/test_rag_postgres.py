@@ -1,12 +1,14 @@
 import json
 import os
 import re
+from hashlib import sha256
 from uuid import uuid4
 
 import pytest
 from app.config import RetrievalMode, Settings
 from app.db.models import Chunk, Document, Embedding, Process
 from app.db.session import IndexConfigurationError, initialize_database, session_factory
+from app.ingestion.backend_snapshot import load_backend_snapshot
 from app.ingestion.chunking import chunk_document
 from app.ingestion.indexing import IndexExport, ParsedExport, index_exports
 from app.main import create_app
@@ -190,8 +192,12 @@ def test_api_query_valida_filtros_e_modos(corpus):
             assert payload["mode"] == mode
             (hit,) = payload["results"]
             assert hit["processo_sei"] == PROCESS_B and hit["pagina_inicio"] == 1
-            assert hit["vector_score"] == pytest.approx(1)
-            assert (hit["rrf_score"] is not None) == (mode != RetrievalMode.DENSE)
+            if mode == RetrievalMode.KEYWORD:
+                assert hit["vector_score"] is None and hit["keyword_score"] > 0
+            else:
+                assert hit["vector_score"] == pytest.approx(1)
+            hybrid_modes = {RetrievalMode.HYBRID, RetrievalMode.HYBRID_RERANK}
+            assert (hit["rrf_score"] is not None) == (mode in hybrid_modes)
             assert (hit["rerank_score"] is not None) == (mode == RetrievalMode.HYBRID_RERANK)
         response = client.post("/api/query", json={**body, "documento_sei_id": "999999"})
         assert response.status_code == 200 and response.json()["results"] == []
@@ -207,3 +213,49 @@ def test_api_query_valida_filtros_e_modos(corpus):
         )
         assert client.get("/health").status_code == 503
         assert client.post("/api/query", json=body).status_code == 503
+
+
+def test_snapshot_isola_versoes_e_preserva_cache(corpus, tmp_path):
+    engine, settings, sessions, encoder, _ = corpus
+    path = tmp_path / "snapshot.json"
+    process_id = PROCESS_A.replace("/", "_")
+    indexed = []
+    for version, text in (("v1", "Termo unicórnio."), ("v2", "Termo hipopótamo.")):
+        chunk = {
+            "chunk_id": "chunk-" + "a" * 90,
+            "document_id": "SEI-123456",
+            "process_id": process_id,
+            "corpus_version": version,
+            "text": text,
+            "source": "fonte-sintetica.pdf",
+            "page": 7,
+            "start": 0,
+            "end": len(text),
+        }
+        fingerprint = f"{chunk['chunk_id']}:{sha256(text.encode()).hexdigest()}"
+        scope = "tool:" + sha256(f"{process_id}\n{version}\n{fingerprint}".encode()).hexdigest()
+        content = {
+            "corpus_version": version,
+            "processes": [{"process_id": process_id, "scope": scope, "chunks": [chunk]}],
+        }
+        path.write_text(json.dumps(content), encoding="utf-8")
+        prepared = load_backend_snapshot(
+            path, lambda value: [m.span() for m in re.finditer(r"\S+", value)], 10
+        )
+        assert index_exports(sessions, settings, encoder, prepared)["embeddings_generated"] == 1
+        assert index_exports(sessions, settings, encoder, prepared)["embeddings_reused"] == 1
+        indexed.append((scope, text))
+
+    app = create_app(settings, engine=engine)
+    with TestClient(app) as client:
+        body = {"question": "termo", "mode": "keyword", "documento_sei_id": "123456"}
+        assert client.post("/api/query", json=body).json()["results"] == []
+        for scope, text in indexed:
+            result = client.post("/api/query", json={**body, "corpus_scope": scope})
+            assert result.status_code == 200 and result.json()["corpus_scope"] == scope
+            (hit,) = result.json()["results"]
+            assert (hit["text"], hit["pagina_inicio"]) == (text, 7)
+        assert (
+            client.post("/api/query", json={**body, "corpus_scope": "tool:" + "e" * 64}).status_code
+            == 503
+        )

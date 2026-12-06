@@ -100,7 +100,7 @@ def _listing(items: list[str]) -> str:
 
 def build_plan(
     paths: list[Path],
-    corpus_version: str,
+    corpus_version: str | None,
     requirements_version: str,
     title: str,
     completeness: str = "unknown",
@@ -126,6 +126,20 @@ def build_plan(
                     f"{path.name}:{number}: documento_sei_id deve ser texto ou inteiro."
                 )
             entries.append((path.name, number, row))
+
+    if corpus_version is None:
+        fingerprints = sorted(
+            hashlib.sha256(
+                json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            for _, _, row in entries
+        )
+        version_data = json.dumps(
+            ["sei-import-v1/140-20", requirements_version, title, completeness, fingerprints],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        corpus_version = "sei-" + hashlib.sha256(version_data.encode()).hexdigest()
 
     processos = {_text(row.get("processo_sei")) for _, _, row in entries}
     if "" in processos:
@@ -276,7 +290,11 @@ def import_export(engine, plan: ImportPlan) -> int:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Importa *.documentos.jsonl do parser RAG.")
     parser.add_argument("files", nargs="+", type=Path, help="um ou mais *.documentos.jsonl")
-    parser.add_argument("--corpus-version", required=True)
+    version = parser.add_mutually_exclusive_group(required=True)
+    version.add_argument("--corpus-version")
+    version.add_argument(
+        "--derive-version", action="store_true", help="calcula a versão pelo conteúdo"
+    )
     parser.add_argument("--requirements-version", required=True)
     parser.add_argument("--title", required=True)
     parser.add_argument("--completeness", choices=["complete", "partial", "unknown"])

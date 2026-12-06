@@ -13,6 +13,25 @@ def run(*command: str):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def report_mypy():
+    """mypy em services/backend (review.md, seção 8): informativo, só imprime a linha de base."""
+    result = subprocess.run(
+        (sys.executable, "-m", "mypy"), cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    print(result.stdout, end="")
+    print(result.stderr, end="", file=sys.stderr)
+    print(f"mypy (informativo, não barra o check): código de saída {result.returncode}.")
+
+
+def run_mutation():
+    """Mutação sob demanda (review.md, seção 2): configuração em [tool.mutmut]; não é gate de CI."""
+    try:
+        run(sys.executable, "-m", "mutmut", "run")
+    finally:
+        # Sobreviventes são o resultado esperado; o resumo é impresso mesmo se o run falhar.
+        subprocess.run((sys.executable, "-m", "mutmut", "results"), cwd=ROOT, check=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -27,6 +46,8 @@ def main():
             "test-backend",
             "test-documents",
             "test-integration",
+            "test-coverage",
+            "mutation",
             "serve",
         ],
     )
@@ -40,9 +61,18 @@ def main():
                 parser.exit(
                     1, "Docker não encontrado. Use a demo local ou instale Docker Compose.\n"
                 )
-            compose = ("docker", "compose", "--env-file", ".env", "-f", "infra/compose.yml")
-            if not (ROOT / ".env").exists():
-                parser.exit(1, "Copie .env.example para .env e defina POSTGRES_PASSWORD.\n")
+            from scripts.chat import load
+
+            config = ROOT / ".env"
+            if not config.exists():
+                config = ROOT / "data/chat.env"
+            if not config.exists():
+                parser.exit(1, "Execute scripts.chat setup ou configure .env com senha e tokens.\n")
+            if config == ROOT / "data/chat.env":
+                load(config)
+            compose = ("docker", "compose", "--env-file", str(config), "-f", "infra/compose.yml")
+            if config == ROOT / "data/chat.env":
+                compose += ("--project-name", "ciia-chat-local")
             if args.command == "up":
                 run(*compose, "up", "--build", "--wait")
             elif args.command == "down":
@@ -51,7 +81,17 @@ def main():
                 run(
                     *compose, "exec", "-T", "backend", "python", "-m", "scripts.demo", "--seed-only"
                 )
-                run(python, "-m", "scripts.demo", "--url", "http://127.0.0.1:8000")
+                run(
+                    *compose,
+                    "exec",
+                    "-T",
+                    "backend",
+                    "python",
+                    "-m",
+                    "scripts.demo",
+                    "--url",
+                    "http://127.0.0.1:8000",
+                )
         elif args.command == "demo":
             run(python, "-m", "scripts.demo")
         elif args.command == "serve":
@@ -70,8 +110,25 @@ def main():
         elif args.command == "check":
             run(python, "-m", "ruff", "check", ".")
             run(python, "-m", "ruff", "format", "--check", ".")
+            run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
+            report_mypy()
             run(python, "-m", "pytest")
+        elif args.command == "test-coverage":
+            run(
+                python,
+                "-m",
+                "pytest",
+                "tests/backend",
+                "tests/integration",
+                "--cov=services/backend",
+                "--cov-branch",
+                "--cov-report=term-missing:skip-covered",
+                "--cov-report=xml",
+                "--cov-fail-under=94",
+            )
+        elif args.command == "mutation":
+            run_mutation()
         else:
             run(python, "-m", "pytest", "tests/" + args.command.removeprefix("test-"))
     except FileNotFoundError as exc:

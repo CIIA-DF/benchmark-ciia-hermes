@@ -3,9 +3,15 @@
 .env.*
 .venv
 data
+# Documentos do SEI versionados não podem entrar na imagem publicada.
+pipelines/**/app/data
 backups
 results
 **/__pycache__
 .pytest_cache
 .ruff_cache
-docs
+**/node_modules
+**/.next
+**/.env.local
+.notebook
+pipelines/RAG-main

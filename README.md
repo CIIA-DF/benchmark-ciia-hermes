@@ -20,6 +20,21 @@
 
 ---
 
+## Backend e chat: implementação local em revisão
+
+As seis tools, memória por conversa, execuções autenticadas, SSE e migrações
+estão disponíveis na frente Backend. O chat local não exige login; o marcador
+pseudônimo de participante serve à análise. O simulador não chama LLM e os
+adaptadores reais continuam dependentes das respectivas equipes.
+
+[PRD](docs/02-arquitetura/backend-prd.md) ·
+[TDD](docs/02-arquitetura/backend-tdd.md) ·
+[Operação local](docs/04-operacoes/chat.md) ·
+[Integração dos agentes](docs/04-operacoes/integracao-agentes.md).
+
+As descrições v0.1 abaixo preservam a base publicada anterior; o estado atual
+local está nos documentos acima e no relatório de validação.
+
 ## Sobre o projeto
 
 Este repositório compara duas implementações de agentes, **Hermes** e **LangGraph**, executadas sobre o **mesmo corpus**, as **mesmas ferramentas HTTP** e o **mesmo modelo de linguagem**. A pergunta de pesquisa:
@@ -35,7 +50,7 @@ Pré-requisitos: [Git](https://git-scm.com/) e [uv](https://docs.astral.sh/uv/ge
 ```sh
 uv sync --locked                              # instala o ambiente travado (Python 3.12)
 uv run --locked python -m scripts.dev demo    # ingestão + consultas, sem chave de LLM
-uv run --locked python -m scripts.dev check   # ruff, formato, validador e pytest
+uv run --locked python -m scripts.dev check   # ruff, formato, validador, mypy (informativo) e pytest
 ```
 
 A demo importa um documento fictício, gera chunks, persiste em SQLite e consulta a API em processo. Funciona também no PowerShell. Com Make: `make setup`, `make demo`, `make check`.
@@ -43,8 +58,9 @@ A demo importa um documento fictício, gera chunks, persiste em SQLite e consult
 | Comando (`uv run --locked python -m scripts.dev …`) | O que faz |
 | --- | --- |
 | `demo` | Demonstração local com SQLite |
-| `check` | Verificação completa (igual à CI `quality`) |
-| `test-backend` · `test-documents` · `test-integration` | Testes dirigidos por frente |
+| `check` | Verificação completa (igual à CI `quality`, que ainda roda `pip-audit`); imprime a linha de base do `mypy`, que é informativa e não barra |
+| `test-backend` · `test-documents` · `test-integration` · `test-coverage` | Testes dirigidos por frente; `test-coverage` roda backend e integração com cobertura de ramos e falha abaixo de 94% |
+| `mutation` | Mutação sob demanda com `mutmut` nos módulos de integridade, autorização e execução (lento, fora da CI; veja `services/backend/review.md`, seção 2) |
 | `serve` | API em `127.0.0.1:8000` (OpenAPI em `/docs`) |
 | `up` · `down` · `demo-compose` | Stack com PostgreSQL via Docker Compose (exige `.env`) |
 
@@ -56,7 +72,7 @@ Para HTTP e Compose, veja o [início rápido detalhado](docs/00-comece-aqui/01-i
 flowchart LR
     E[Exportação manual do SEI] --> D[Pipeline de documentos]
     D --> DB[(Corpus e metadados)]
-    H[Hermes: integração pendente] --> B[Backend: ferramentas HTTP]
+    H[Hermes: adaptador ReAct experimental] --> B[Backend: ferramentas]
     L[LangGraph: integração pendente] --> B
     B --> DB
     H <--> M[Endpoint LLM externo]

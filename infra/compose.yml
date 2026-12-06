@@ -20,16 +20,104 @@ services:
       dockerfile: infra/Dockerfile
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-benchmark}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@db:5432/${POSTGRES_DB:-benchmark}
+      BACKEND_OPERATOR_TOKEN: ${BACKEND_OPERATOR_TOKEN:-}
+      BACKEND_WORKER_TOKEN: ${BACKEND_WORKER_TOKEN:-}
+      SEED_SYNTHETIC: ${SEED_SYNTHETIC:-0}
+      # Limites e executores do .env; padrões iguais aos do código (services/backend/execution.py).
+      ENABLED_EXECUTORS: ${ENABLED_EXECUTORS:-simulation}
+      RUN_LEASE_SECONDS: ${RUN_LEASE_SECONDS:-60}
+      RUN_TIMEOUT_SECONDS: ${RUN_TIMEOUT_SECONDS:-300}
+      RUN_QUEUE_TIMEOUT_SECONDS: ${RUN_QUEUE_TIMEOUT_SECONDS:-300}
+      RUN_MAX_QUEUED_PER_OPERATOR: ${RUN_MAX_QUEUED_PER_OPERATOR:-20}
+      RUN_MAX_TOOL_CALLS: ${RUN_MAX_TOOL_CALLS:-0}
+      CHAT_CONTEXT_MAX_CHARS: ${CHAT_CONTEXT_MAX_CHARS:-100000}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
     restart: unless-stopped
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    profiles: [worker]
+    command: [python, -m, agents.worker]
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_WORKER_TOKEN: ${BACKEND_WORKER_TOKEN:?Execute scripts.chat setup}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  worker-hermes:
+    profiles: [agents]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: [python, -m, agents.worker, --executor, hermes, --adapter, 'agents.hermes.adapter:adapter']
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_WORKER_TOKEN: ${HERMES_WORKER_TOKEN:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      # A imagem não tem .git; informe o commit avaliado.
+      GIT_COMMIT: ${GIT_COMMIT:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  worker-langgraph:
+    profiles: [agents]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: [python, -m, agents.worker, --executor, langgraph, --adapter, 'agents.langgraph.bridge:adapter']
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_WORKER_TOKEN: ${LANGGRAPH_WORKER_TOKEN:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      # A imagem não tem .git; informe o commit avaliado.
+      GIT_COMMIT: ${GIT_COMMIT:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  portal:
+    build:
+      context: ..
+      dockerfile: infra/portal.Dockerfile
+    profiles: [portal]
+    environment:
+      BACKEND_URL: http://backend:8000
+      BACKEND_PROXY_TIMEOUT_SECONDS: ${BACKEND_PROXY_TIMEOUT_SECONDS:-20}
+      BACKEND_PROXY_IDLE_TIMEOUT_SECONDS: ${BACKEND_PROXY_IDLE_TIMEOUT_SECONDS:-30}
+      BACKEND_OPERATOR_TOKEN: ${BACKEND_OPERATOR_TOKEN:?Execute scripts.chat setup}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  proxy:
+    image: nginx:1.28
+    profiles: [proxy]
+    volumes:
+      - ./nginx-chat.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:3080:8080"
+    depends_on:
+      portal:
+        condition: service_started
 volumes:
   postgres_data:

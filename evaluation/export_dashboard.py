@@ -16,6 +16,7 @@ from typing import Any
 
 from contracts.models import ExperimentRun
 from evaluation.metrics import (
+    COMPOSITE_PROFILES,
     compute_composite_score,
     paired_comparison,
 )
@@ -29,42 +30,23 @@ DEFAULT_TASKS_PATH = ROOT / "evaluation" / "tasks.json"
 EXCLUDED_FILE_PREFIXES = ("relatorio_", "preliminary_report", "dashboard_payload")
 
 DASHBOARD_PROFILES: dict[str, dict[str, float]] = {
-    "balanceado": {
-        "sr": 0.35,
-        "compliance": 0.25,
-        "tua": 0.15,
-        "latency": 0.15,
-        "cost": 0.10,
-    },
-    "triagem_operacional": {
-        "sr": 0.20,
-        "compliance": 0.20,
-        "tua": 0.10,
-        "latency": 0.40,
-        "cost": 0.10,
-    },
-    "auditoria_juridica": {
-        "sr": 0.40,
-        "compliance": 0.40,
-        "tua": 0.10,
-        "latency": 0.05,
-        "cost": 0.05,
-    },
+    name: dict(COMPOSITE_PROFILES[name])
+    for name in ("balanceado", "triagem_operacional", "auditoria_juridica")
 }
 
 PROFILE_DESCRIPTIONS: dict[str, str] = {
     "balanceado": (
-        "Equilíbrio metodológico entre acurácia factual (35%), conformidade estrita (25%), "
-        "acurácia de ferramentas (15%), latência (15%) e custo operacional (10%)."
+        "Equilíbrio metodológico entre sucesso verificado (35%), conformidade estrita (20%), "
+        "acurácia de ferramentas (15%), latência (15%) e custo operacional (15%)."
     ),
     "triagem_operacional": (
-        "Otimizado para triagem rápida e alto volume: prioridade em latência (40%), "
-        "com sucesso verificado (20%), conformidade (20%), acurácia de ferramentas (10%) "
-        "e custo (10%)."
+        "Otimizado para triagem rápida e alto volume: prioridade em latência (30%), "
+        "sucesso verificado (25%), custo operacional (20%), conformidade (15%) "
+        "e acurácia de ferramentas (10%)."
     ),
     "auditoria_juridica": (
-        "Rigor processual e documental máximo: ênfase em sucesso verificado (40%) e "
-        "conformidade (40%), com acurácia de ferramentas (10%), latência (5%) e custo (5%)."
+        "Rigor processual e documental máximo: ênfase em sucesso verificado (45%) e "
+        "conformidade (25%), com acurácia de ferramentas (15%), latência (10%) e custo (5%)."
     ),
 }
 
@@ -208,6 +190,223 @@ def calculate_metrics_for_runs(runs: list[ExperimentRun]) -> dict[str, Any]:
         "steps": round(mean_steps, 2) if mean_steps is not None else None,
         "tua": round(tua, 4) if tua is not None else None,
         "tool_usage_accuracy": round(tua, 4) if tua is not None else None,
+        "compliance_rate": round(compliance_rate, 4),
+        "cost": {
+            "mean_usd": round(mean_cost, 4) if mean_cost is not None else None,
+            "ctce_usd": round(ctce, 4) if ctce is not None else None,
+            "total_usd": round(total_cost, 4) if total_cost is not None else None,
+        },
+        "mean_cost_usd": round(mean_cost, 4) if mean_cost is not None else None,
+        "ctce_usd": round(ctce, 4) if ctce is not None else None,
+        "ctce": round(ctce, 4) if ctce is not None else None,
+        "total_tokens": tot_tokens,
+    }
+
+
+def _weighted_mean_and_pooled_std(
+    items: list[tuple[float, int, float | None]],
+) -> tuple[float | None, float | None]:
+    """Calcula média ponderada e desvio padrão amostral agrupado (ANOVA) entre executores."""
+    valid = [(mean_val, count, std_val) for mean_val, count, std_val in items if count > 0]
+    if not valid:
+        return None, None
+
+    total_n = sum(count for _, count, _ in valid)
+    overall_mean = sum(mean_val * count for mean_val, count, _ in valid) / total_n
+
+    if total_n < 2:
+        return overall_mean, None
+
+    if any(count >= 2 and std_val is None for _, count, std_val in valid):
+        return overall_mean, None
+
+    ss_within = sum(
+        (count - 1) * (float(std_val) ** 2)
+        for _, count, std_val in valid
+        if count >= 2 and std_val is not None
+    )
+    ss_between = sum(count * ((mean_val - overall_mean) ** 2) for mean_val, count, _ in valid)
+    pooled_var = max(0.0, (ss_within + ss_between) / (total_n - 1))
+    return overall_mean, math.sqrt(pooled_var)
+
+
+def _build_summary_from_preliminary(
+    by_executor: dict[str, dict[str, Any]],
+    total_runs: int,
+) -> dict[str, Any]:
+    """Constrói summary ponderado compatível com Caso 1 a partir de relatorio_preliminar.json."""
+    exec_values = list(by_executor.values())
+    sum_runs = sum(int(e.get("run_count") or 0) for e in exec_values)
+    run_count = total_runs if isinstance(total_runs, int) and total_runs > 0 else sum_runs
+    if not exec_values:
+        summary = calculate_metrics_for_runs([])
+        summary["run_count"] = run_count
+        return summary
+
+    verified_count = sum(int(e.get("verified_count") or 0) for e in exec_values)
+
+    sr_items = [
+        (float(e["success_rate"]), int(e.get("verified_count") or 0))
+        for e in exec_values
+        if e.get("success_rate") is not None and int(e.get("verified_count") or 0) > 0
+    ]
+    if sr_items:
+        total_ver_for_sr = sum(w for _, w in sr_items)
+        total_successes = sum(v * w for v, w in sr_items)
+        weighted_sr: float | None = total_successes / total_ver_for_sr
+    else:
+        sr_run_items = [
+            (float(e["success_rate"]), max(1, int(e.get("run_count") or 0)))
+            for e in exec_values
+            if e.get("success_rate") is not None
+        ]
+        if sr_run_items:
+            total_w = sum(w for _, w in sr_run_items)
+            total_successes = sum(v * w for v, w in sr_run_items)
+            weighted_sr = total_successes / total_w
+        else:
+            total_successes = 0.0
+            weighted_sr = None
+
+    decl_items = [
+        (
+            float(e["agent_declared_success_rate"]),
+            int(e.get("run_count") or 0) if sum_runs > 0 else 1,
+        )
+        for e in exec_values
+        if e.get("agent_declared_success_rate") is not None
+    ]
+    decl_items = [(v, w) for v, w in decl_items if w > 0]
+    weighted_declared: float | None = (
+        sum(v * w for v, w in decl_items) / sum(w for _, w in decl_items) if decl_items else None
+    )
+
+    lat_items = [
+        (
+            float(e["mean_latency_ms"]),
+            int(e.get("run_count") or 0) if sum_runs > 0 else 1,
+            float(e["std_latency_ms"]) if e.get("std_latency_ms") is not None else None,
+        )
+        for e in exec_values
+        if e.get("mean_latency_ms") is not None
+    ]
+    mean_lat, std_lat = _weighted_mean_and_pooled_std(lat_items)
+
+    total_tool_calls = sum(int(e.get("total_tool_calls") or 0) for e in exec_values)
+    steps_items = [
+        (
+            float(e["mean_steps"]),
+            int(e.get("run_count") or 0) if sum_runs > 0 else 1,
+            float(e["std_steps"]) if e.get("std_steps") is not None else None,
+        )
+        for e in exec_values
+        if e.get("mean_steps") is not None
+    ]
+    mean_steps, std_steps = _weighted_mean_and_pooled_std(steps_items)
+
+    tua_with_calls = [
+        (
+            float(e["tua"] if e.get("tua") is not None else e["tool_usage_accuracy"]),
+            int(e.get("total_tool_calls") or 0),
+        )
+        for e in exec_values
+        if (e.get("tua") is not None or e.get("tool_usage_accuracy") is not None)
+        and int(e.get("total_tool_calls") or 0) > 0
+    ]
+    if tua_with_calls:
+        weighted_tua: float | None = sum(v * w for v, w in tua_with_calls) / sum(
+            w for _, w in tua_with_calls
+        )
+    else:
+        tua_fallback = [
+            (
+                float(e["tua"] if e.get("tua") is not None else e["tool_usage_accuracy"]),
+                int(e.get("run_count") or 0) if sum_runs > 0 else 1,
+            )
+            for e in exec_values
+            if e.get("tua") is not None or e.get("tool_usage_accuracy") is not None
+        ]
+        tua_fallback = [(v, w) for v, w in tua_fallback if w > 0]
+        weighted_tua = (
+            sum(v * w for v, w in tua_fallback) / sum(w for _, w in tua_fallback)
+            if tua_fallback
+            else None
+        )
+
+    comp_items = [
+        (
+            float(e.get("compliance_rate", 1.0)),
+            int(e.get("run_count") or 0) if sum_runs > 0 else 1,
+        )
+        for e in exec_values
+    ]
+    comp_items = [(v, w) for v, w in comp_items if w > 0]
+    compliance_rate = (
+        sum(v * w for v, w in comp_items) / sum(w for _, w in comp_items) if comp_items else 1.0
+    )
+
+    cost_totals: list[tuple[float, int]] = []
+    for e in exec_values:
+        if e.get("mean_cost_usd") is None and e.get("total_cost_usd") is None:
+            continue
+        c_count_raw = e.get("cost_count")
+        c_count = (
+            int(c_count_raw)
+            if isinstance(c_count_raw, int) and not isinstance(c_count_raw, bool)
+            else (int(e.get("run_count") or 0) if sum_runs > 0 else 1)
+        )
+        if c_count <= 0:
+            continue
+        c_total = (
+            float(e["total_cost_usd"])
+            if e.get("total_cost_usd") is not None
+            else float(e["mean_cost_usd"]) * c_count
+        )
+        cost_totals.append((c_total, c_count))
+
+    if cost_totals:
+        total_cost: float | None = sum(t for t, _ in cost_totals)
+        total_cost_n = sum(n for _, n in cost_totals)
+        mean_cost: float | None = total_cost / total_cost_n if total_cost_n > 0 else None
+        ctce: float | None = total_cost / total_successes if total_successes > 0 else None
+    else:
+        total_cost = None
+        mean_cost = None
+        ctce = None
+
+    token_totals: list[int] = []
+    for e in exec_values:
+        tok = e.get("total_tokens")
+        if isinstance(tok, dict) and isinstance(tok.get("total"), int):
+            token_totals.append(int(tok["total"]))
+        elif isinstance(tok, int) and not isinstance(tok, bool):
+            token_totals.append(int(tok))
+    tot_tokens = sum(token_totals) if token_totals else None
+
+    return {
+        "run_count": run_count,
+        "verified_count": verified_count,
+        "success_rate": round(weighted_sr, 4) if weighted_sr is not None else None,
+        "sr": round(weighted_sr * 100, 2) if weighted_sr is not None else None,
+        "agent_declared_success_rate": (
+            round(weighted_declared, 4) if weighted_declared is not None else None
+        ),
+        "declared": round(weighted_declared * 100, 2) if weighted_declared is not None else None,
+        "latency": {
+            "mean_ms": round(mean_lat, 2) if mean_lat is not None else None,
+            "std_ms": round(std_lat, 2) if std_lat is not None else None,
+        },
+        "mean_latency_ms": round(mean_lat, 2) if mean_lat is not None else None,
+        "std_latency_ms": round(std_lat, 2) if std_lat is not None else None,
+        "tool_calls": {
+            "total": total_tool_calls,
+            "mean_steps": round(mean_steps, 2) if mean_steps is not None else None,
+        },
+        "mean_steps": round(mean_steps, 2) if mean_steps is not None else None,
+        "std_steps": round(std_steps, 2) if std_steps is not None else None,
+        "steps": round(mean_steps, 2) if mean_steps is not None else None,
+        "tua": round(weighted_tua, 4) if weighted_tua is not None else None,
+        "tool_usage_accuracy": round(weighted_tua, 4) if weighted_tua is not None else None,
         "compliance_rate": round(compliance_rate, 4),
         "cost": {
             "mean_usd": round(mean_cost, 4) if mean_cost is not None else None,
@@ -470,64 +669,29 @@ def build_dashboard_payload(
     # Caso 2: Sem runs individuais, mas temos preliminary_data (relatório preliminar)
     elif preliminary_data:
         by_exec_raw = preliminary_data.get("by_executor", {})
-        total_runs = preliminary_data.get("total_runs", 0)
 
         by_executor = {}
-        for executor, edata in by_exec_raw.items():
+        for executor, edata in sorted(by_exec_raw.items()):
             m = dict(edata)
             m["executor"] = executor
+            if m.get("success_rate") is not None:
+                m["sr"] = round(float(m["success_rate"]) * 100, 2)
+            if m.get("agent_declared_success_rate") is not None:
+                m["declared"] = round(float(m["agent_declared_success_rate"]) * 100, 2)
+            if m.get("tua") is None and m.get("tool_usage_accuracy") is not None:
+                m["tua"] = m["tool_usage_accuracy"]
+            if m.get("mean_steps") is not None:
+                m["steps"] = m["mean_steps"]
+            if m.get("ctce") is None and m.get("ctce_usd") is not None:
+                m["ctce"] = m["ctce_usd"]
             prof_scores = compute_executor_profiles(m)
             m["composite_scores"] = prof_scores
             m["profiles"] = prof_scores
-            if "success_rate" in m and m["success_rate"] is not None:
-                m["sr"] = round(m["success_rate"] * 100, 2)
-            if "mean_steps" in m:
-                m["steps"] = m["mean_steps"]
             by_executor[executor] = m
 
-        summary_metrics = {
-            "run_count": total_runs,
-            "verified_count": sum(e.get("verified_count", 0) for e in by_executor.values()),
-            "success_rate": (
-                sum(e.get("success_rate", 0) or 0 for e in by_executor.values()) / len(by_executor)
-                if by_executor
-                else None
-            ),
-            "latency": {
-                "mean_ms": (
-                    sum(e.get("mean_latency_ms", 0) or 0 for e in by_executor.values())
-                    / len(by_executor)
-                    if by_executor
-                    else None
-                ),
-                "std_ms": None,
-            },
-            "tool_calls": {
-                "total": sum(e.get("total_tool_calls", 0) for e in by_executor.values()),
-                "mean_steps": (
-                    sum(e.get("mean_steps", 0) or 0 for e in by_executor.values())
-                    / len(by_executor)
-                    if by_executor
-                    else None
-                ),
-            },
-            "tua": (
-                sum(e.get("tool_usage_accuracy", 0) or 0 for e in by_executor.values())
-                / len(by_executor)
-                if by_executor
-                else None
-            ),
-            "compliance_rate": 1.0,
-            "cost": {
-                "mean_usd": (
-                    sum(e.get("mean_cost_usd", 0) or 0 for e in by_executor.values())
-                    / len(by_executor)
-                    if by_executor
-                    else None
-                ),
-                "ctce_usd": None,
-            },
-        }
+        raw_total_runs = preliminary_data.get("total_runs", 0)
+        summary_metrics = _build_summary_from_preliminary(by_executor, raw_total_runs)
+        total_runs = summary_metrics["run_count"]
 
         by_difficulty = preliminary_data.get("by_difficulty", {})
         paired_result = preliminary_data.get("paired_comparison")
@@ -539,8 +703,8 @@ def build_dashboard_payload(
                     "success_rate": summary_metrics.get("success_rate"),
                     "compliance_rate": summary_metrics.get("compliance_rate"),
                     "tool_usage_accuracy": summary_metrics.get("tua"),
-                    "mean_latency_ms": summary_metrics.get("latency", {}).get("mean_ms"),
-                    "mean_cost_usd": summary_metrics.get("cost", {}).get("mean_usd"),
+                    "mean_latency_ms": summary_metrics.get("mean_latency_ms"),
+                    "mean_cost_usd": summary_metrics.get("mean_cost_usd"),
                 },
                 profile_or_weights=weights,
             )
@@ -567,21 +731,46 @@ def build_dashboard_payload(
         ]
 
         leaderboard = []
-        for rank, (exec_name, ed) in enumerate(by_executor.items(), start=1):
+        candidate_executors = [e for e in by_executor if e != "simulation"] or list(
+            by_executor.keys()
+        )
+        sorted_executors = sorted(
+            candidate_executors,
+            key=lambda e: (
+                by_executor[e]["composite_scores"].get("balanceado", 0.0),
+                by_executor[e].get("success_rate") or 0.0,
+            ),
+            reverse=True,
+        )
+        for rank, exec_name in enumerate(sorted_executors, start=1):
+            ed = by_executor[exec_name]
+            orch_name = (
+                "Hermes"
+                if exec_name == "hermes"
+                else ("LangGraph" if exec_name == "langgraph" else exec_name.capitalize())
+            )
+            tua_raw = ed.get("tua") if ed.get("tua") is not None else ed.get("tool_usage_accuracy")
+            mean_lat = ed.get("mean_latency_ms")
+            steps_val = ed.get("mean_steps") or 0.0
+            steps_label = (
+                f"{steps_val:.1f} passos · {mean_lat / 1000.0:.1f}s"
+                if mean_lat is not None
+                else f"{steps_val:.1f} passos"
+            )
             leaderboard.append(
                 {
                     "rank": rank,
                     "executor": exec_name,
-                    "orchestrator": exec_name.capitalize(),
-                    "model": "N/A",
+                    "orchestrator": orch_name,
+                    "model": ed.get("model", "N/A"),
                     "sr": ed.get("sr"),
                     "success_rate": ed.get("success_rate"),
-                    "declared": None,
-                    "tua": ed.get("tool_usage_accuracy"),
+                    "declared": ed.get("declared"),
+                    "tua": round(float(tua_raw) * 100, 1) if tua_raw is not None else None,
                     "tool_usage_accuracy": ed.get("tool_usage_accuracy"),
                     "steps": ed.get("mean_steps"),
-                    "steps_label": f"{ed.get('mean_steps', 0):.1f} passos",
-                    "ctce": ed.get("ctce_usd"),
+                    "steps_label": steps_label,
+                    "ctce": ed.get("ctce"),
                     "ctce_usd": ed.get("ctce_usd"),
                     "composite_scores": ed.get("composite_scores"),
                 }

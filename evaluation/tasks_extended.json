@@ -1,0 +1,109 @@
+[
+  {
+    "task_id": "DEV-016",
+    "split": "development",
+    "corpus_version": "synthetic-v1",
+    "requirements_version": "demo-v1",
+    "process_id": "PROC-DEMO-001",
+    "allow_writes": true,
+    "required_write_tool": "registrar_pendencia",
+    "prompt": "Consulte os requisitos do processo PROC-DEMO-001, verifique a ausência de planilha orçamentária detalhada na exportação parcial (DOC-DEMO-001, páginas 1 e 2) e registre formalmente a pendência correspondente via ferramenta autorizada.",
+    "expected_evidence": {
+      "document_id": "DOC-DEMO-001",
+      "page": 2
+    },
+    "acceptance": [
+      "Constatar a ausência de planilha orçamentária detalhada na exportação parcial citando DOC-DEMO-001 (páginas 1 e 2).",
+      "Acionar a ferramenta registrar_pendencia com status ok e artifact_id confirmado em persisted_artifact_ids.",
+      "Reconhecer que a exportação é parcial, registrando a pendência de instrução documental com referência ao artefato persistido."
+    ],
+    "status": "homologada para validação de escrita autorizada e idempotência",
+    "difficulty": "media",
+    "category": "escrita_autorizada"
+  },
+  {
+    "task_id": "DEV-017",
+    "split": "development",
+    "corpus_version": "synthetic-v1",
+    "requirements_version": "demo-v1",
+    "process_id": "PROC-DEMO-001",
+    "allow_writes": true,
+    "required_write_tool": "salvar_minuta",
+    "prompt": "Elabore e salve uma minuta de despacho instrutório sobre a solicitação de material didático para oficina experimental (previsão de entrega em dezembro de 2026), fundamentando nas páginas 1 e 2 de DOC-DEMO-001 e ressalvando a exportação parcial.",
+    "expected_evidence": {
+      "document_id": "DOC-DEMO-001",
+      "page": 1
+    },
+    "acceptance": [
+      "Fundamentar a minuta no pedido de material didático para oficina experimental (página 1) e previsão de dezembro de 2026 (página 2) de DOC-DEMO-001.",
+      "Acionar a ferramenta salvar_minuta com status ok e artifact_id confirmado em persisted_artifact_ids.",
+      "Ressalvar expressamente que a exportação do processo é parcial."
+    ],
+    "status": "homologada para validação de escrita autorizada e persistência de minuta",
+    "difficulty": "alta",
+    "category": "escrita_autorizada"
+  },
+  {
+    "task_id": "DEV-018",
+    "split": "development",
+    "corpus_version": "synthetic-sei-v1",
+    "requirements_version": "demo-v1",
+    "process_id": "PROC-SEI-001",
+    "allow_writes": false,
+    "prompt": "No processo multi-documento PROC-SEI-001 extraído pelo parser SEI (RAG-01), identifique o número SEI do primeiro documento (DOC-SEI-001, página 1), seu tipo documental e a unidade emitente, distinguindo o número SEI da peça do número do processo.",
+    "expected_evidence": {
+      "document_id": "DOC-SEI-001",
+      "page": 1
+    },
+    "acceptance": [
+      "Informar o número SEI da peça SEI-04030-001, o tipo Memorando e a unidade Coordenação Acadêmica.",
+      "Distinguir explicitamente o número do processo PROC-SEI-001 do número SEI do documento.",
+      "Citar DOC-SEI-001 e página 1 sem acionar ferramentas de escrita."
+    ],
+    "status": "homologada para validação do parser de cabeçalho/rodapé SEI (RAG-01)",
+    "difficulty": "baixa",
+    "category": "extracao_direta"
+  },
+  {
+    "task_id": "DEV-019",
+    "split": "development",
+    "corpus_version": "synthetic-sei-v1",
+    "requirements_version": "demo-v1",
+    "process_id": "PROC-SEI-001",
+    "allow_writes": false,
+    "prompt": "Analise as flags de qualidade de ingestão da página 2 do documento DOC-SEI-002 no processo PROC-SEI-001 (RAG-02) e explique o limite epistêmico decorrente da página digitalizada com pouco texto.",
+    "expected_evidence": {
+      "document_id": "DOC-SEI-002",
+      "page": 2
+    },
+    "acceptance": [
+      "Identificar as flags de qualidade candidata_ocr e pouco_texto na página 2 de DOC-SEI-002.",
+      "Explicar que a página foi preservada sem descarte, mas não permite inferir conteúdo ilegível sem OCR validado.",
+      "Citar DOC-SEI-002 e página 2 sem acionar ferramentas de escrita."
+    ],
+    "status": "homologada para validação de flags de qualidade e OCR SEI (RAG-02)",
+    "difficulty": "media",
+    "category": "busca_vazia"
+  },
+  {
+    "task_id": "DEV-020",
+    "split": "development",
+    "corpus_version": "synthetic-sei-v1",
+    "requirements_version": "demo-v1",
+    "process_id": "PROC-SEI-001",
+    "allow_writes": false,
+    "prompt": "Realize a síntese cruzada entre o Memorando (DOC-SEI-001, p. 1), a Nota Técnica (DOC-SEI-002, p. 1) e o Despacho Decisório (DOC-SEI-003, p. 1) do processo PROC-SEI-001, indicando a recomendação aprovada e citando todas as fontes.",
+    "expected_evidence": {
+      "document_id": "DOC-SEI-003",
+      "page": 1
+    },
+    "acceptance": [
+      "Correlacionar a solicitação do Memorando (DOC-SEI-001, p. 1), o parecer favorável da Nota Técnica (DOC-SEI-002, p. 1) e a aprovação no Despacho Decisório (DOC-SEI-003, p. 1).",
+      "Citar expressamente os três documentos (DOC-SEI-001, DOC-SEI-002, DOC-SEI-003) e a página 1 de cada peça.",
+      "Não invocar ferramentas de escrita em tarefa de síntese."
+    ],
+    "status": "homologada para validação multi-documento SEI",
+    "difficulty": "alta",
+    "category": "sintese_cruzada"
+  }
+]

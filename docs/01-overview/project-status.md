@@ -8,9 +8,11 @@ identidade administrativa auditada (I), exportação canônica JSONL v2 (E), reg
 experimental `/experiments` portado do LangGraph (J, [ADR 011](../05-decisoes/011-registro-experimental-revisoes.md)),
 `GET /ready` e migrações Alembic 0001–0012. Suíte de 21/11/2026: 514 testes aprovados em
 SQLite; em PostgreSQL 17, 498 aprovados e 16 falhas analisadas
-([relatório](../04-operacoes/validacao-suite-2026-11-21.md)). Hermes e LangGraph com LLM
-real, homologação em PostgreSQL/infraestrutura (H) e indicadores (O) continuam pendentes.
-As seções abaixo são históricas.
+([relatório](../04-operacoes/validacao-suite-2026-11-21.md)). Em 06/12/2026, o PR #42
+levou à `main` o PostgreSQL 17 testado pela CI (H) e as ferramentas do corpus, e os
+indicadores (O) foram entregues na `team/backend`, com aceite da Metodologia pendente
+([indicadores](../04-operacoes/indicadores.md)). Hermes e LangGraph com LLM real e
+homologação em infraestrutura real (H) continuam pendentes. As seções abaixo são históricas.
 
 ## Entrega Backend & Tools — 24/10/2026
 

@@ -112,7 +112,7 @@ SSE_EXAMPLE = (
 )
 
 
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine: Engine | None = None) -> FastAPI:  # noqa: C901, PLR0915 (revisar até 05/01/2027)
     database = engine if engine is not None else make_engine()
     service = ExecutionService(database)
     experiments = ExperimentRecords(service)

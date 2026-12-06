@@ -50,7 +50,7 @@ Pré-requisitos: [Git](https://git-scm.com/) e [uv](https://docs.astral.sh/uv/ge
 ```sh
 uv sync --locked                              # instala o ambiente travado (Python 3.12)
 uv run --locked python -m scripts.dev demo    # ingestão + consultas, sem chave de LLM
-uv run --locked python -m scripts.dev check   # ruff, formato, validador e pytest
+uv run --locked python -m scripts.dev check   # ruff, formato, validador, mypy (informativo) e pytest
 ```
 
 A demo importa um documento fictício, gera chunks, persiste em SQLite e consulta a API em processo. Funciona também no PowerShell. Com Make: `make setup`, `make demo`, `make check`.
@@ -58,8 +58,9 @@ A demo importa um documento fictício, gera chunks, persiste em SQLite e consult
 | Comando (`uv run --locked python -m scripts.dev …`) | O que faz |
 | --- | --- |
 | `demo` | Demonstração local com SQLite |
-| `check` | Verificação completa (igual à CI `quality`) |
-| `test-backend` · `test-documents` · `test-integration` | Testes dirigidos por frente |
+| `check` | Verificação completa (igual à CI `quality`, que ainda roda `pip-audit`); imprime a linha de base do `mypy`, que é informativa e não barra |
+| `test-backend` · `test-documents` · `test-integration` · `test-coverage` | Testes dirigidos por frente; `test-coverage` roda backend e integração com cobertura de ramos e falha abaixo de 94% |
+| `mutation` | Mutação sob demanda com `mutmut` nos módulos de integridade, autorização e execução (lento, fora da CI; veja `services/backend/review.md`, seção 2) |
 | `serve` | API em `127.0.0.1:8000` (OpenAPI em `/docs`) |
 | `up` · `down` · `demo-compose` | Stack com PostgreSQL via Docker Compose (exige `.env`) |
 

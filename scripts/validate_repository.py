@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def validate() -> list[str]:
     errors = []
-    ignored = {".venv", ".git", ".pytest_cache", "node_modules", ".next"}
+    ignored = {".venv", ".git", ".pytest_cache", "node_modules", ".next", "mutants"}
     markdown = []
     for directory, subdirs, files in ROOT.walk():
         subdirs[:] = [name for name in subdirs if name not in ignored]

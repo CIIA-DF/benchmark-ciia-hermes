@@ -12,7 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-from services.backend.storage import metadata
+from services.backend.tables import metadata
 
 principals = Table(
     "principals",

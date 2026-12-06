@@ -13,6 +13,25 @@ def run(*command: str):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def report_mypy():
+    """mypy em services/backend (review.md, seção 8): informativo, só imprime a linha de base."""
+    result = subprocess.run(
+        (sys.executable, "-m", "mypy"), cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    print(result.stdout, end="")
+    print(result.stderr, end="", file=sys.stderr)
+    print(f"mypy (informativo, não barra o check): código de saída {result.returncode}.")
+
+
+def run_mutation():
+    """Mutação sob demanda (review.md, seção 2): configuração em [tool.mutmut]; não é gate de CI."""
+    try:
+        run(sys.executable, "-m", "mutmut", "run")
+    finally:
+        # Sobreviventes são o resultado esperado; o resumo é impresso mesmo se o run falhar.
+        subprocess.run((sys.executable, "-m", "mutmut", "results"), cwd=ROOT, check=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -27,6 +46,8 @@ def main():
             "test-backend",
             "test-documents",
             "test-integration",
+            "test-coverage",
+            "mutation",
             "serve",
         ],
     )
@@ -89,8 +110,25 @@ def main():
         elif args.command == "check":
             run(python, "-m", "ruff", "check", ".")
             run(python, "-m", "ruff", "format", "--check", ".")
+            run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
+            report_mypy()
             run(python, "-m", "pytest")
+        elif args.command == "test-coverage":
+            run(
+                python,
+                "-m",
+                "pytest",
+                "tests/backend",
+                "tests/integration",
+                "--cov=services/backend",
+                "--cov-branch",
+                "--cov-report=term-missing:skip-covered",
+                "--cov-report=xml",
+                "--cov-fail-under=94",
+            )
+        elif args.command == "mutation":
+            run_mutation()
         else:
             run(python, "-m", "pytest", "tests/" + args.command.removeprefix("test-"))
     except FileNotFoundError as exc:

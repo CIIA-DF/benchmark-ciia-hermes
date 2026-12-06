@@ -11,11 +11,22 @@ uv run --locked python -m scripts.database_backup backup backups/piloto-2026-09-
 uv run --locked python -m scripts.database_backup restore-test backups/piloto-2026-09-29.dump
 ```
 
-O script usa pg_dump em formato custom e fluxo binário, inclusive no PowerShell. Recusa sobrescrever arquivo existente. A restauração cria banco novo restore_check_<id>, restaura com pg_restore --exit-on-error e consulta contagens de processos/documentos/chunks. Original e volume permanecem intactos.
+O script usa pg_dump em formato custom e fluxo binário, inclusive no PowerShell. Recusa sobrescrever arquivo existente. A restauração cria o banco novo `restore_check_<id>`, restaura com `pg_restore --exit-on-error` e verifica a cópia contra o banco original:
 
-Compare as contagens com o banco original no mesmo instante lógico, examine amostra de hashes/referências e conecte uma instância isolada do backend à cópia para validar consultas. Contagem sozinha não comprova integridade semântica. Registre data, versão PostgreSQL, commit/schema, hash do dump, duração, tamanho e resultado do teste. Mantenha .env/chaves fora do dump e com backup privado separado.
+- lista todas as tabelas base do schema `public` em `information_schema.tables` (menos `alembic_version`), sem lista fixa; tabelas novas entram sozinhas na comparação;
+- compara, tabela a tabela, contagem de linhas e hash de conteúdo (`md5` das linhas ordenadas pelo texto da linha), além de tabelas ausentes ou inesperadas;
+- compara `alembic_version` da origem e da cópia;
+- sai com código diferente de zero e lista as divergências se algo não bater;
+- remove o banco `restore_check_*` ao final, com sucesso ou falha, exceto com `--keep` (útil para inspecionar; nesse caso a limpeza fica com Infra);
+- imprime uma linha JSON de registro com data (UTC), versão do PostgreSQL, revisão do Alembic, SHA-256 e tamanho do dump, duração, número de tabelas comparadas, resultado e divergências. Não contém credenciais nem conteúdo de linhas.
 
-Falha pode deixar arquivo parcial ou banco de teste; o script sinaliza isso. Não considere a cópia válida até restaurar com sucesso. O script não remove bancos de teste automaticamente: após inspeção, Infra deve identificar nome exato e autorizar sua limpeza; nunca apontar essa limpeza ao banco original.
+Original e volume permanecem intactos. A comparação é com o banco original no momento do teste: se houve gravações depois do dump, divergências são esperadas; faça o backup e o teste com gravações paradas (agentes e workers pausados). Por isso, conecte também uma instância isolada do backend à cópia (use `--keep`) para validar consultas e `GET /ready`. Guarde a linha de registro junto do dump, com o commit implantado; mantenha .env/chaves fora do dump e com backup privado separado.
+
+Falha pode deixar arquivo parcial; o script sinaliza isso. Não considere a cópia válida até restaurar com sucesso e sem divergências. O script nunca aponta a limpeza ao banco original: remove apenas o nome `restore_check_<id>` que ele mesmo criou.
+
+## Cobertura em CI
+
+`tests/integration/test_backup_restore.py` tem testes puros (SQL gerado, comparação, formato do registro) que rodam em qualquer máquina e um ciclo completo que só roda quando `TEST_DATABASE_URL` é PostgreSQL e há Docker (imagem `postgres:17`) ou `pg_dump` 17 local; caso contrário é ignorado com o motivo. No job `integration` do CI, o ciclo popula as tabelas do backend com dados sintéticos pela API, executa `pg_dump -Fc` do schema isolado do teste, restaura em banco novo com `pg_restore --exit-on-error`, compara contagem e hash de todas as tabelas e a revisão do Alembic, e confirma que um backend sobre a cópia responde `GET /ready` na revisão head. Isso cobre a mecânica do procedimento, não o ambiente real: o `restore-test` por Compose ainda precisa ser executado pela Infra em cada ambiente.
 
 ## Recuperação real
 

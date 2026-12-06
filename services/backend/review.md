@@ -74,6 +74,24 @@ Leitura: escores de mutação são comparáveis só dentro do mesmo conjunto de 
 
 **Meta sugerida:** rodar mutação (por exemplo `mutmut` ou `cosmic-ray`) semanalmente ou sob demanda nos módulos de integridade, autorização e execução; escore ≥ 85% nesses módulos e nenhum sobrevivente novo sem justificativa nas linhas alteradas pelo PR. Não colocar como gate de todo push: o custo é alto (aqui, ~20 s por mutante).
 
+### Como rodar (05/12/2026)
+
+Ferramenta: `mutmut` 3.10.0 (grupo `dev`; configuração em `[tool.mutmut]` no `pyproject.toml`, restrita a `result_integrity.py`, `artifact_integrity.py`, `http_boundary.py`, `auth.py` e `execution.py`, com `tests/backend` como seleção de testes).
+
+```bash
+uv run --locked python -m scripts.dev mutation        # mutmut run + resumo (mutmut results)
+uv run --locked mutmut run "services.backend.result_integrity*"   # filtra por nome de mutante (ver nota abaixo)
+uv run --locked mutmut show <nome-do-mutante>          # diff do sobrevivente
+```
+
+- **Duração (estimativa):** a configuração gera 3 858 mutantes nos cinco módulos. Medido no Windows desta máquina, com 7 arquivos de teste e `spawn`: cerca de 7 mutantes por minuto (63 em ~9 min), o que projeta cerca de 9 horas para tudo; a suíte `tests/backend` completa levou mais de 9 minutos só para chegar a 25%, então o ciclo com `tests/backend` inteiro é bem mais lento. Os valores acima são estimativas, não uma execução completa. Em Linux/WSL (`fork`) tende a ser menor. Rode por módulo, fora do horário de trabalho.
+- **Verificado em 05/12/2026 (parcial):** execução interrompida após 63 de 3 858 mutantes, só de `validate_experiment_history` (`result_integrity.py`), com 7 arquivos de teste (a2, f5, f6, experiment_runs, p10_unobserved, p3_nul_text, compat): 57 mortos, 6 sobreviventes (`x_validate_experiment_history__mutmut_8, 17, 38, 51, 52, 53`). A amostra é pequena e enviesada (os primeiros mutantes da função); não é um escore do módulo.
+- **Plataforma:** o `mutmut` 3.10 usa `fork` em Linux/macOS e cai para `spawn` (um processo novo por mutante, mais lento) no Windows; a configuração é a mesma. Os módulos mutados ficam em `mutants/` (ignorado pelo Git e pelo `validate_repository`).
+- **Filtro por módulo:** na rodada de 05/12 o filtro por nome não reduziu a geração (os 3 858 mutantes dos cinco módulos foram gerados); se restringe a execução não foi confirmado, porque a rodada foi interrompida. Para um módulo só, reduza `only_mutate` localmente.
+- **Como ler:** `mutmut results` lista os sobreviventes (`survived`) e também os ainda não checados (`not checked`), então o resumo é longo numa rodada parcial; `mutmut show <nome>` mostra o diff aplicado. `killed` é bom; `timeout` conta como morto; `no tests` indica linha sem teste que a exercite. Para cada sobrevivente, decida entre (a) teste faltando, (b) mutante equivalente (justificar no PR) ou (c) condição redundante (simplificar o código).
+- **Regra:** sobrevivente em `result_integrity.py` ganha um teste que o mata, no padrão do B1 (`tests/backend/test_integrity_mutants.py`). Nos demais módulos, justificar ou cobrir os sobreviventes das linhas alteradas pelo PR; meta de escore ≥ 85% (seção acima).
+- **Agendamento:** não há workflow agendado. Criá-lo exige aprovação da coordenação, porque `scripts/validate_repository.py` limita o `ci.yml` aos jobs `quality`, `integration` e `portal`. Nenhum workflow foi criado; a mutação continua sob demanda.
+
 ## 3. Testes de regressão
 
 O backend já segue a prática de "teste que reproduz o defeito antes da correção" (Beck, 2002; Feathers, 2004):
@@ -85,7 +103,9 @@ O backend já segue a prática de "teste que reproduz o defeito antes da correç
 Lacunas:
 
 - **Isolamento**: no PostgreSQL compartilhado, 14 testes falham por contar linhas globais ou usar IDs fixos ([suíte de 21/11](../../docs/04-operacoes/validacao-suite-2026-11-21.md)). Meszaros (2007) classifica isso como *shared fixture* / *interacting tests*. Um teste que depende da ordem ou do estado do banco deixa de ser regressão confiável e tende a virar teste instável (Luo et al., 2014). Na CI o `conftest.py` cria um schema por teste, o que mitiga, mas os 14 casos continuam frágeis fora dela.
-- A suíte não roda em ordem aleatória (`pytest-randomly`) nem mede instabilidade (reexecução de falhas). Sem isso, a taxa de testes instáveis não é observável.
+
+  *Atualização 05/12/2026.* O isolamento no PostgreSQL já está resolvido desde o commit 17b90eb (25/11, P8): o `conftest.py` cria um schema por teste, e a CI confirma (validação H, run 47366555453: 534 passed em postgres:17). A instabilidade restante era no SQLite sob `pytest -n 8`: os testes de concorrência (`test_t0`, `test_a13`, `test_f5`) recebiam 503 `storage_unavailable` porque `tracking.begin` levantava `OperationalError('(sqlite3.OperationalError) database is locked')` depois do busy timeout padrão do pysqlite (5 s). Reproduzido em 4 de 10 execuções em loop; a fixture `engine` passou a usar `?timeout=30` e o mesmo loop deu 0 falhas em 10. Produção usa PostgreSQL e `make_engine` não mudou. Adicionado `pytest-randomly` (4.1.0); suíte backend+integração com `--randomly-seed` 1, 2 e 3 (xdist `-n 4`): 636 passed, 4 skipped em cada, sem dependência de ordem. Para reproduzir uma falha, use `--randomly-seed=<N>`.
+- A suíte agora roda em ordem aleatória (`pytest-randomly`, desde 05/12/2026), mas ainda não mede instabilidade (reexecução de falhas). Sem isso, a taxa de testes instáveis não é observável.
 
 **Métricas sugeridas:** taxa de testes instáveis (meta 0%; qualquer teste que passa ao repetir é tratado como defeito), tempo da suíte (meta: estágio de commit ≤ 10 min, Humble e Farley, 2010; hoje 105 s com 4 workers e cerca de 30 min sequencial em 8 GB, segundo a validação de 21/11) e "defeitos corrigidos com teste de regressão" = 100%.
 
@@ -160,6 +180,8 @@ Leitura:
 
 **Meta sugerida:** 0 ciclos, verificado na CI com `import-linter` (contrato de camadas `app → tools/execution/experiments → integridade/auth/corpus → schema/storage → errors/hashing`) ou um teste simples sobre o grafo de imports.
 
+**Atualização (04/12/2026):** o ciclo `storage` ↔ `migrate` foi removido movendo `metadata` e as tabelas legadas (`processes`, `documents`, `chunks`) para `services/backend/tables.py`, sem imports internos; `storage` as reexporta. O contrato de camadas de `import-linter` (`[tool.importlinter]` em `pyproject.toml`) roda em `scripts.dev check`, portanto no job `quality`.
+
 ## 7. Métricas adicionais da literatura
 
 | Métrica | Por quê | Fonte | Situação no backend |
@@ -169,8 +191,8 @@ Leitura:
 | Tempo do estágio de commit | Feedback rápido mantém a integração contínua | Humble e Farley (2010) | 105 s (4 workers) |
 | Complexidade cognitiva | Penaliza aninhamento, onde a CC é cega | Campbell (2018) | Não medida (SonarQube/`complexipy`) |
 | Hotspots (churn × complexidade) | Prioriza refatoração onde o código muda | Tornhill (2015) | `execution.py`, `app.py` |
-| Verificação de tipos | Pega erros de contrato antes dos testes | — | Ausente (sem mypy/pyright) |
-| Vulnerabilidades em dependências | Segurança da cadeia de suprimentos | OWASP | Ausente (sem `pip-audit`) |
+| Verificação de tipos | Pega erros de contrato antes dos testes | — | `mypy` informativo: 14 erros em 8 arquivos (05/12/2026); não barra |
+| Vulnerabilidades em dependências | Segurança da cadeia de suprimentos | OWASP | `pip-audit` no job `quality`: 0 vulnerabilidades conhecidas (05/12/2026); barra |
 | DORA: frequência de deploy, lead time, taxa de falha de mudança, tempo de restauração | Indicadores de entrega correlacionados a desempenho | Forsgren, Humble e Kim (2018) | Não aplicável hoje: promoção para `production` só pela coordenação |
 | SPACE | Produtividade não se mede por uma métrica só | Forsgren et al. (2021) | Fora do escopo técnico deste review |
 
@@ -179,7 +201,7 @@ Leitura:
 Cada item muda `pyproject.toml`/`uv.lock` ou a CI e, conforme `AGENTS.md`, deve ir como PR próprio com revisão da coordenação:
 
 1. **Testes que matam os sobreviventes** de `result_integrity.py`, `http_boundary.py` (limite de 1 MiB) e `artifact_integrity.py`, incluindo as linhas 79-81 e 121 sem cobertura. Não muda dependência; maior ganho imediato.
-2. **Cobertura como gate**: `pytest-cov` no grupo `dev`, `--cov-branch --cov-fail-under=90` no job `integration` e relatório de cobertura do diff no PR.
+2. **Cobertura como gate**: `pytest-cov` no grupo `dev`, `--cov-branch --cov-fail-under=90` no job `integration` e relatório de cobertura do diff no PR. *(Implementado em 04/12/2026 com limite de 94%: `scripts.dev test-coverage`; ver seção 9.)*
 3. **Complexidade como gate**: `C901` no ruff com `max-complexity = 15` e lista de exceções datada.
 4. **Grafo sem ciclos**: remover o ciclo `storage` ↔ `migrate` e adicionar `import-linter`.
 5. **Isolamento dos 14 testes** que falham no PostgreSQL compartilhado, seguido de `pytest-randomly` para revelar dependências de ordem.
@@ -210,6 +232,12 @@ Os limites de cobertura e mutação seguem Arguelles et al. (2020) e o item 2; o
 ### O que já barra hoje e o que falta
 
 Já barram no PR (`ci.yml`): `ruff check`, `ruff format --check`, `validate_repository` e `pytest`. Faltam cobertura, complexidade, ciclos de dependência, tamanho e mutação. Todos são só propostas: nenhum está configurado.
+
+**Atualização de 04/12/2026 (cobertura):** cobertura de linhas + ramos ≥ 94% passou a barrar o job `integration` via `uv run --locked python -m scripts.dev test-coverage` (`pytest-cov`, `--cov-branch --cov-fail-under=94`). A cobertura do diff (`diff-cover coverage.xml --fail-under=90`) roda no mesmo job em modo informativo (`continue-on-error: true`) até 18/12/2026; após calibração, deve passar a bloquear.
+
+**Atualização de 05/12/2026 (complexidade e tamanho):** o `ruff` passou a barrar `C901` (`max-complexity = 15`) e `PLR0915` (`max-statements = 60`) em `services/backend/`; as outras frentes ficam fora do gate por `per-file-ignores`. Pela contagem do `ruff` (McCabe sem somar operadores booleanos, ao contrário do `radon`), só `app.create_app` (69) e `HTTPBoundary.__call__` (17) passam de 15; ambas têm `# noqa` datado (revisar até 05/01/2027), única exceção aceita à catraca de "nenhum noqa novo". `tests/backend/test_module_size.py` barra `app.py` acima de 827 linhas, `execution.py` acima de 1.286 e os demais módulos acima de 400. O alerta em 10 continua sendo revisão com `radon`, porque o `ruff` aceita um só limite.
+
+**Atualização de 05/12/2026 (tipos e vulnerabilidades):** `mypy` (1.20.2, plugin `pydantic.mypy`, `[tool.mypy]` em `pyproject.toml`) roda em `services/backend` dentro de `scripts.dev check` em modo informativo: imprime o resultado e não barra. Linha de base: **14 erros em 8 arquivos** (o `mypy` segue o import de `contracts/execution.py`), sem erro de import ausente. Categorias: `operator` 5 (todos em `experiments.py:112`, comparação de uniões), `arg-type` 4, `attr-defined` 2 (`artifact_integrity.py`, `BaseModel` sem os campos), `return-value` 1 (`migrate.py`), `assignment` 1 (`contracts/execution.py:140`, `Literal` mais largo que a classe base), `method-assign` 1 (`app.py:826`). Nenhum código de produção foi alterado; a correção e a promoção a gate (catraca: não aumentar a contagem) ficam para PR próprio. O job `quality` passou a rodar `uv export --format requirements-txt --no-hashes --locked --no-emit-project` seguido de `uvx pip-audit==2.10.1 --disable-pip --no-deps` (276 linhas exportadas, dev incluído): **nenhuma vulnerabilidade conhecida**, portanto o passo é bloqueante. `--no-deps` é exigido por `--disable-pip` sem hashes; o export do lock já traz todas as dependências fixadas.
 
 ### Como implementar (cada item é um PR próprio, revisado pela coordenação)
 
@@ -302,16 +330,24 @@ Medição: documentos sintéticos de 20 páginas de 3.000 caracteres, ingeridos 
 
 Ambiente: Windows 11 (10.0.26300), Python 3.12.10, SQLite 3.49.1 (arquivo temporário), SQLAlchemy do `uv.lock`. O custo cresce linearmente (cerca de 0,6 ms e 61 kB por documento). Limitações: um processo, cache de página quente, sem PostgreSQL e sem concorrência; o valor absoluto muda com disco e driver, a proporção (decodificar e validar o JSON completo) não. Script descartável, fora do repositório, com dados sintéticos.
 
-Proposta (não implementada):
+Situação em 04/12/2026: **implementado pela via SQL, sem migração** (branch `task/backend-inventario`). A proposta de colunas novas foi descartada: exigiria alterar a ingestão e o corpus, que pertencem a Documentos/RAG, e quebraria a adoção de bancos legados (`migrate.py` compara o schema com a definição atual de `documents`).
 
 | Item | Descrição |
 | --- | --- |
-| Colunas | `title`, `source`, `sha256`, `page_count` em `documents`, preenchidas na ingestão |
-| Migração | 0013 com backfill a partir do `payload` existente e `NOT NULL` ao final |
-| Escopo | validação do identificador/escopo hoje feita sobre o payload (`corpus.py:53-64`) passa a usar as colunas de chave e comparar com o contexto; a `Document.model_validate` continua nos caminhos que leem texto |
-| `inventory` | `select` apenas das colunas novas, sem decodificar o payload |
+| Consulta | `inventory` extrai do JSON, no próprio SQL, só `document_id`, `process_id`, `corpus_version`, `title`, `source`, `sha256` (`payload[...].as_json()`) e a contagem de páginas (`json_array_length`; no PostgreSQL, protegida por `json_typeof = 'array'`) |
+| Validação | `_InventoryFields` reaproveita `Identifier` e `Text` de `contracts/models.py` e o padrão de `sha256` do `Document`; como `as_json` devolve o tipo JSON real, um número não vira texto em nenhum dialeto. A checagem de escopo contra a chave da linha e o contexto continua igual. Payload inconsistente → 500 `invalid_response` |
+| O que deixou de ser validado no inventário | Conteúdo e numeração das páginas; continuam validados na ingestão e em `ler_documento` (`read`) |
+| Testes | `tests/backend/test_inventory_sql.py` (payload sem campo, tipos errados sem coerção, páginas vazias ou que não são lista); `test_f1` e `test_t1` passam sem mudar asserções |
 
-Custo: toca `storage.ingest` (CC 19), então a catraca de complexidade exige reduzi-la no mesmo PR; altera a ingestão, que é da equipe Documentos/RAG (revisão obrigatória); exige coordenar o contrato do corpus e a migração (teste de migração com backfill, teste de inventário com payload inconsistente, teste de imutabilidade da corpus_version).
+Nova medição (mesmo método, documentos de 25 páginas, mediana de 20 execuções, saída antiga e nova idênticas):
+
+| Documentos | Payload (MB) | Antes (ms) | Depois (ms) |
+| ---: | ---: | ---: | ---: |
+| 1 | 0,06 | 0,86 | 1,20 |
+| 50 | 3,05 | 21,2 | 11,5 |
+| 200 | 12,21 | 70,1 | 37,6 |
+
+Ganho de cerca de 1,9× a partir de 50 documentos; com 1 documento a consulta nova é ligeiramente mais lenta (montagem da instrução). O ganho é limitado porque o SQLite reinterpreta o JSON a cada campo extraído. **Não medido em PostgreSQL** (sem Docker nesta máquina): lá o tipo é `json`, que também reinterpreta o texto a cada `->`; a medição fica para a CI ou para o item de isolamento no PostgreSQL.
 
 ### Achados 1–3 do ultrareview
 

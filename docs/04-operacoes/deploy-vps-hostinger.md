@@ -130,3 +130,13 @@ sudo certbot --nginx -d seu-dominio.com
   npm run build
   pm2 restart portal-sei
   ```
+
+---
+
+## 7. `.env` da VPS no deploy automático (CD)
+
+O `.env` fica fora do Git (`.gitignore`), então o `git pull` do CD não leva variáveis novas para a VPS.
+
+- `POSTGRES_PASSWORD` continua manual no `.env` da VPS.
+- `BACKEND_OPERATOR_TOKEN` e `BACKEND_WORKER_TOKEN` são exigidos pelo `infra/compose.yml`. Se faltarem ou estiverem vazios, o passo "Deploy on Hostinger VPS" de `.github/workflows/cd.yml` gera esses tokens uma vez, com 64 caracteres hexadecimais. Nos deploys seguintes, o CD os preserva e nunca imprime o valor no log.
+- Uma variável nova obrigatória no Compose (`${VAR:?...}`) precisa entrar nesse laço. O teste `tests/backend/test_cd_env_tokens.py` falha se ela ficar de fora.

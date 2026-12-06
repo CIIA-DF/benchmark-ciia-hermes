@@ -411,3 +411,19 @@ def test_evaluate_response_validates_inputs():
 
     with pytest.raises(NotImplementedError, match="ainda não foi implementada"):
         evaluate_response(task_id="DEV-999", response="Texto qualquer")
+
+
+def test_dev006_accepts_export_note_annex_phrasing_with_page_2():
+    res_ok = evaluate_response(
+        "DEV-006",
+        "A completude da exportação é parcial, e não se deve inferir a ausência de anexos "
+        "no processo original [DOC-DEMO-001, página 2].",
+    )
+    assert res_ok.passed is True
+
+    res_no_page = evaluate_response(
+        "DEV-006",
+        "A completude da exportação é parcial, e não se deve inferir a ausência de anexos "
+        "(DOC-DEMO-001, Páginas: 2).",
+    )
+    assert res_no_page.passed is False

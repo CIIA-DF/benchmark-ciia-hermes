@@ -82,6 +82,21 @@ def test_mapping(export):
     assert items and {c.page for c in items} == {3, 4}
 
 
+def test_derived_version_changes_with_export_or_completeness(export, tmp_path):
+    same = write(tmp_path / "outra-copia.documentos.jsonl", line())
+    changed = write(tmp_path / "alterado.documentos.jsonl", line(assunto="Outro assunto fictício"))
+
+    def version(path, completeness="complete"):
+        return build_plan(
+            [path], None, REQS, "Processo fictício", completeness
+        ).process.corpus_version
+
+    assert version(export).startswith("sei-")
+    assert version(export) == version(same)
+    assert version(export) != version(changed)
+    assert version(export) != version(export, "partial")
+
+
 def test_pages_are_ordered_by_physical_number(tmp_path):
     row = line(paginas=[page(4, "Quarta página fictícia."), page(3, "Terceira página fictícia.")])
     document, _ = plan_for(write(tmp_path / "o.documentos.jsonl", row)).documents[0]

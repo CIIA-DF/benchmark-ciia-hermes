@@ -16,6 +16,7 @@ from contracts.models import (
     Text,
 )
 from services.backend.errors import fail
+from services.backend.rag_retrieval import RagRetriever
 from services.backend.storage import chunks, documents, processes
 
 _INVENTORY_FIELDS = ("document_id", "process_id", "corpus_version", "title", "source", "sha256")
@@ -65,8 +66,22 @@ def _inventory_item(row, context):
     }
 
 
+def _indexed_chunk(row):
+    try:
+        chunk = Chunk.model_validate(row["payload"])
+        fields = ("chunk_id", "document_id", "process_id", "corpus_version", "text")
+        if any(getattr(chunk, field) != row[field] for field in fields):
+            raise ValueError("Search payload differs from stored index")
+    except (ValidationError, ValueError):
+        fail(500, "invalid_response", "Resultado de busca inconsistente.")
+    return chunk
+
+
 class CorpusRepository:
     """Lê corpus preparado por Documentos/RAG usando a transação do chamador."""
+
+    def __init__(self):
+        self.rag = RagRetriever.from_env()
 
     def process(self, conn, context):
         row = conn.execute(
@@ -111,9 +126,33 @@ class CorpusRepository:
         ).mappings()
         return [_inventory_item(row, context) for row in rows]
 
-    def search(self, conn, context, query, limit):
+    def search(self, conn, context, query, limit, *, ranked=None):
+        if ranked is not None:
+            rows = self._ranked_chunks(conn, context, ranked)
+        else:
+            rows = self._literal_search(conn, context, query, limit)
+        return [_indexed_chunk(row) for row in rows]
+
+    def _ranked_chunks(self, conn, context, ranked):
+        rows = {
+            row["chunk_id"]: row
+            for row in conn.execute(
+                select(chunks)
+                .filter_by(
+                    process_id=context["process_id"], corpus_version=context["corpus_version"]
+                )
+                .where(chunks.c.chunk_id.in_(list(ranked)))
+            ).mappings()
+        }
+        if len(rows) != len(ranked) or any(
+            rows[key]["text"] != text for key, text in ranked.items()
+        ):
+            fail(503, "storage_unavailable", "Índice RAG incompatível.", context["run_id"])
+        return [rows[key] for key in ranked]
+
+    def _literal_search(self, conn, context, query, limit):
         # Preserve SQL substring semantics, escaping, ordering and scope before LIMIT.
-        rows = conn.execute(
+        return conn.execute(
             select(chunks)
             .where(
                 chunks.c.process_id == context["process_id"],
@@ -123,28 +162,6 @@ class CorpusRepository:
             .order_by(chunks.c.document_id, chunks.c.chunk_id)
             .limit(limit)
         ).mappings()
-        items = []
-        for row in rows:
-            try:
-                chunk = Chunk.model_validate(row["payload"])
-                if (
-                    chunk.chunk_id,
-                    chunk.document_id,
-                    chunk.process_id,
-                    chunk.corpus_version,
-                    chunk.text,
-                ) != (
-                    row["chunk_id"],
-                    row["document_id"],
-                    row["process_id"],
-                    row["corpus_version"],
-                    row["text"],
-                ):
-                    raise ValueError("Search payload differs from stored index")
-            except (ValidationError, ValueError):
-                fail(500, "invalid_response", "Resultado de busca inconsistente.")
-            items.append(chunk)
-        return items
 
     def read(self, conn, context, document_id, pages=None):
         row = conn.execute(

@@ -1,6 +1,7 @@
 """Comandos iguais para Windows, Linux e macOS: uv run python -m scripts.dev check."""
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -13,14 +14,42 @@ def run(*command: str):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def report_mypy():
-    """mypy em services/backend (review.md, seção 8): informativo, só imprime a linha de base."""
+MYPY_MAX_ERRORS = 0  # catraca (review.md, seção 9): só pode diminuir; ao reduzir erros, baixe-a
+
+
+def parse_mypy_error_count(output: str) -> int | None:
+    """Número de erros da saída do mypy; None se a saída não puder ser interpretada."""
+    if re.search(r"^Success: no issues found", output, re.MULTILINE):
+        return 0
+    found = re.search(r"^Found (\d+) errors? in ", output, re.MULTILINE)
+    return int(found.group(1)) if found else None
+
+
+def mypy_verdict(count: int | None, maximum: int = MYPY_MAX_ERRORS) -> tuple[bool, str]:
+    """(aprovado, mensagem) da catraca do mypy para a contagem observada."""
+    if count is None:
+        return False, "mypy: não foi possível interpretar a saída (sem contagem de erros)."
+    if count > maximum:
+        return False, f"mypy: {count} erros, acima do limite {maximum} (MYPY_MAX_ERRORS)."
+    if count < maximum:
+        return True, (
+            f"mypy: {count} erros, abaixo do limite {maximum}; reduza MYPY_MAX_ERRORS em "
+            "scripts/dev.py para travar o ganho."
+        )
+    return True, f"mypy: {count} erros (limite {maximum})."
+
+
+def check_mypy():
+    """mypy em services/backend como catraca (review.md, seção 9): falha se piorar."""
     result = subprocess.run(
         (sys.executable, "-m", "mypy"), cwd=ROOT, check=False, capture_output=True, text=True
     )
     print(result.stdout, end="")
     print(result.stderr, end="", file=sys.stderr)
-    print(f"mypy (informativo, não barra o check): código de saída {result.returncode}.")
+    ok, message = mypy_verdict(parse_mypy_error_count(result.stdout + result.stderr))
+    print(message, file=sys.stdout if ok else sys.stderr)
+    if not ok:
+        raise subprocess.CalledProcessError(result.returncode or 1, "mypy")
 
 
 def run_mutation():
@@ -112,7 +141,7 @@ def main():
             run(python, "-m", "ruff", "format", "--check", ".")
             run(python, "-c", "from importlinter.cli import lint_imports_command as c; c()")
             run(python, "-m", "scripts.validate_repository")
-            report_mypy()
+            check_mypy()
             run(python, "-m", "pytest")
         elif args.command == "test-coverage":
             run(

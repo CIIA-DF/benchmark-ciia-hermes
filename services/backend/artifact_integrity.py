@@ -2,27 +2,32 @@
 
 import hashlib
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import ValidationError
 
 from contracts.catalog import TOOLS
-from contracts.models import ArtifactResponse, ToolContext, WriteReceipt
+from contracts.models import ArtifactResponse, ToolContext, WriteInput, WriteReceipt
 from services.backend.errors import fail
 from services.backend.hashing import digest
+
+WriterTool = Literal["registrar_pendencia", "salvar_minuta"]
 
 
 def validate_artifact(
     stored: Mapping[str, Any] | None,
     *,
-    expected_tool: Literal["registrar_pendencia", "salvar_minuta"],
+    expected_tool: WriterTool,
     expected_context: ToolContext,
 ) -> ArtifactResponse:
     """Validate against trusted run context; callers still enforce ownership and grants."""
     try:
         if stored is None or expected_tool not in {"registrar_pendencia", "salvar_minuta"}:
             raise ValueError("Confirmed artifact is missing or tool is invalid")
-        payload = TOOLS[expected_tool].input_model.model_validate(stored["payload"])
+        # As duas ferramentas de escrita usam WriteInput (ou subclasse) como modelo de entrada.
+        payload = cast(
+            WriteInput, TOOLS[expected_tool].input_model.model_validate(stored["payload"])
+        )
         receipt = WriteReceipt.model_validate(stored["receipt"])
         fields = set(ToolContext.model_fields)
         expected = expected_context.model_dump(mode="json", include=fields)

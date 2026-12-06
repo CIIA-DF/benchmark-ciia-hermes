@@ -38,7 +38,8 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.mypy]
-# Informativo (review.md, seção 8, item 8): `scripts.dev check` imprime a contagem, sem barrar.
+# Catraca (review.md, seção 9): `scripts.dev check` falha se a contagem de erros passar de
+# MYPY_MAX_ERRORS (scripts/dev.py, hoje 0); `# type: ignore` exige código e justificativa.
 python_version = "3.12"
 files = ["services/backend"]
 plugins = ["pydantic.mypy"]

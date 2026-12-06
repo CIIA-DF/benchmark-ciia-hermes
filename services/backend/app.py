@@ -823,5 +823,5 @@ def create_app(engine: Engine | None = None) -> FastAPI:  # noqa: C901, PLR0915 
         app.openapi_schema = schema
         return schema
 
-    app.openapi = openapi
+    app.openapi = openapi  # type: ignore[method-assign]  # padrão documentado do FastAPI
     return app

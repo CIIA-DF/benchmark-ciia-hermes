@@ -8,6 +8,7 @@ escrita só pelo worker com a reserva do run de benchmark, contexto igual ao da 
 """
 
 import time
+from typing import cast
 
 from sqlalchemy import insert, select, update
 
@@ -109,8 +110,8 @@ def check_revision(previous: ExperimentRun, run: ExperimentRun) -> None:
         or run.evaluator != previous.evaluator
         or (
             UNOBSERVED_PARAMETER in previous.parameters
-            and run.parameters.get(UNOBSERVED_PARAMETER, -1)
-            < previous.parameters[UNOBSERVED_PARAMETER]
+            and cast(int, run.parameters.get(UNOBSERVED_PARAMETER, -1))  # int validado acima
+            < cast(int, previous.parameters[UNOBSERVED_PARAMETER])
         )
     ):
         conflict("A revisão reduz métricas ou altera avaliação externa.")

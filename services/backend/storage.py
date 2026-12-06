@@ -20,10 +20,11 @@ from services.backend.tables import processes as processes
 
 
 def make_engine(url: str | URL | None = None) -> Engine:
-    url = url or os.getenv("DATABASE_URL", "sqlite:///./data/demo.db")
-    if url == "sqlite:///./data/demo.db":
+    from_env = os.getenv("DATABASE_URL", "sqlite:///./data/demo.db")
+    target = url or from_env
+    if target == "sqlite:///./data/demo.db":
         Path("data").mkdir(exist_ok=True)
-    engine = create_engine(url, pool_pre_ping=True)
+    engine = create_engine(target, pool_pre_ping=True)
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine, "connect")

@@ -106,7 +106,8 @@ def drop_legacy(engine, run_id):
 def check(engine, context, calls, **changes):
     """Executa a validação direta; devolve a ToolFailure ou None quando aceita."""
     ids = [c.artifact_id for c in calls if c.artifact_id is not None]
-    report = make_run(context, tool_calls=calls, persisted_artifact_ids=ids, **changes)
+    changes.setdefault("persisted_artifact_ids", ids)
+    report = make_run(context, tool_calls=calls, **changes)
     with engine.connect() as conn:
         row = dict(
             conn.execute(select(runs).where(runs.c.run_id == context["run_id"])).mappings().one()
@@ -270,6 +271,43 @@ def test_physical_attempt_without_status_needs_domain_completion(client, engine,
     assert_rejected(failure, 422, "validation_error", UNCONFIRMED)
 
 
+def test_confirmed_effect_completes_a_call_without_http_status(
+    client, engine, context, corpus, written
+):
+    drop_legacy(engine, context["run_id"])
+    with engine.begin() as conn:
+        conn.execute(
+            update(physical_tool_attempts)
+            .where(physical_tool_attempts.c.run_id == context["run_id"])
+            .values(http_status=None)
+        )
+    # Sem status HTTP, só o efeito confirmado no servidor prova a conclusão da escrita.
+    assert check(engine, context, [record(artifact_id=written)]) is None
+
+
+def test_effect_phase_without_artifact_does_not_complete_a_call(client, engine, context, corpus):
+    read_call(client, context, "r-1")
+    drop_legacy(engine, context["run_id"])
+    with engine.begin() as conn:
+        attempt = attempt_of(conn, context["run_id"], "r-1")["attempt_id"]
+        conn.execute(
+            update(physical_tool_attempts)
+            .where(physical_tool_attempts.c.attempt_id == attempt)
+            .values(http_status=None)
+        )
+        conn.execute(
+            delete(physical_tool_phases).where(physical_tool_phases.c.attempt_id == attempt)
+        )
+        conn.execute(
+            physical_tool_phases.insert().values(
+                attempt_id=attempt, phase="effect_confirmed", recorded_at=1.0, artifact_id=None
+            )
+        )
+    # Fase de efeito sem artefato não prova conclusão: sem status, o sucesso não é possível.
+    failure = check(engine, context, [record("r-1", "consultar_processo")])
+    assert_rejected(failure, 422, "validation_error", UNCONFIRMED)
+
+
 def test_declared_tool_must_match_logical_binding(client, engine, context, corpus, written):
     failure = check(engine, context, [record(tool="salvar_minuta", artifact_id=written)])
     assert_rejected(
@@ -377,6 +415,76 @@ def test_legacy_status_200_without_artifact_is_not_a_confirmed_artifact(
     legacy_history(engine, context, written, http_status=200, artifact_id=None)
     failure = check(engine, context, [record(artifact_id=written)])
     assert_rejected(failure, 422, "validation_error", INCONSISTENT)
+
+
+# --- 1e. conjunto de chamadas declaradas ----------------------------------------------------
+
+INCOMPATIBLE_CALLS = "Chamadas declaradas incompatíveis com o histórico."
+INCOMPATIBLE_ARTIFACTS = "Artefatos declarados incompatíveis com as chamadas."
+
+
+def test_declared_calls_must_equal_the_recorded_history(client, engine, context, corpus, written):
+    # Chamada inexistente no histórico, no lugar da registrada.
+    failure = check(engine, context, [record("x-1", artifact_id=None, status="error")])
+    assert_rejected(failure, 422, "validation_error", INCOMPATIBLE_CALLS)
+    # Chamada registrada que o relatório omite.
+    failure = check(engine, context, [])
+    assert_rejected(failure, 422, "validation_error", INCOMPATIBLE_CALLS)
+    # Chamada a mais, além da registrada.
+    both = [record(artifact_id=written), record("x-1", status="error")]
+    failure = check(engine, context, both)
+    assert_rejected(failure, 422, "validation_error", INCOMPATIBLE_CALLS)
+
+
+def test_persisted_artifacts_must_equal_the_artifacts_claimed_by_the_calls(
+    client, engine, context, corpus, written
+):
+    declared = [record(artifact_id=written)]
+    for persisted in ([], [written, str(uuid4())], [str(uuid4())]):
+        failure = check(engine, context, declared, persisted_artifact_ids=persisted)
+        assert_rejected(failure, 422, "validation_error", INCOMPATIBLE_ARTIFACTS)
+    assert check(engine, context, declared, persisted_artifact_ids=[written]) is None
+
+
+def test_attempt_without_tool_call_id_is_not_a_recorded_call(
+    client, engine, context, corpus, written
+):
+    run_id = context["run_id"]
+    with engine.begin() as conn:
+        orphan = dict(attempt_of(conn, run_id, "w-1"))
+        orphan.update(attempt_id=str(uuid4()), tool_call_id=None)
+        conn.execute(physical_tool_attempts.insert().values(**orphan))
+    # A tentativa sem identificador não é chamada: o histórico continua só com "w-1".
+    assert check(engine, context, [record(artifact_id=written)]) is None
+
+
+def test_a_call_known_to_only_one_source_is_still_recorded(
+    client, engine, context, corpus, written
+):
+    # Só o registro físico: sem vínculo lógico nem espelho legado, a chamada ainda existe.
+    run_id = context["run_id"]
+    drop_legacy(engine, run_id)
+    with engine.begin() as conn:
+        conn.execute(delete(logical_tool_calls).where(logical_tool_calls.c.run_id == run_id))
+    assert check(engine, context, [record(artifact_id=written)]) is None
+
+
+def test_a_call_with_only_a_logical_binding_is_still_recorded(
+    client, engine, context, corpus, written
+):
+    # Só o vínculo lógico (a chamada foi declarada e não chegou a ser tentada).
+    legacy_history(engine, context, written, http_status=200, artifact_id=written)
+    with engine.begin() as conn:
+        conn.execute(delete(tool_calls).where(tool_calls.c.run_id == context["run_id"]))
+        conn.execute(
+            logical_tool_calls.insert().values(
+                run_id=context["run_id"],
+                tool_call_id="w-1",
+                tool="registrar_pendencia",
+                args_sha256=OTHER_HASH,
+            )
+        )
+    assert check(engine, context, [record(status="error")]) is None
 
 
 # --- 2. http_boundary -----------------------------------------------------------------------

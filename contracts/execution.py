@@ -137,7 +137,7 @@ class StoredResult(AgentResult):
             "event_limit",
         ]
         | None
-    ) = None
+    ) = None  # type: ignore[assignment]  # Literal ampliado de propósito na subclasse
 
 
 class ArtifactSummary(Contract):

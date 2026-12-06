@@ -3,11 +3,14 @@
 > [!NOTE]
 > Diagnóstico consolidado em **02/12/2026** sobre o estado real de `origin/main` (`7818bb1`, após PR #15) e das branches ativas (`team/backend`, `task/langgraph-grafo`, `team/evaluation`). Meta planejada do projeto: **10/12/2026**. Os dados abaixo não incluem resultados comparativos experimentais, pois a coleta pareada ainda não foi iniciada.
 
+> [!NOTE]
+> **Atualização do Backend & Tools em 06/12/2026** (`team/backend` em `52a64ef`). Só a frente do Backend foi atualizada. As demais frentes, o cronograma e os marcos das outras áreas continuam como na data-base de 02/12/2026. O [PR #11](https://github.com/CIIA-DF/benchmark-ciia-hermes/pull/11) (03/12) e o PR #30 (04/12) já estão na `main`. O PR #42 (`team/backend` → `main`) foi mesclado em 06/12/2026 às 02:24 (merge `bbd9fbd`, por gus-ant): levou a camada H (PostgreSQL 17 testado pela CI), as ferramentas do corpus (#23) e a qualidade B1–B8. As entregas do bloco A (PRs #43, #44 e #45) estão na `team/backend`, ainda fora da `main`. Detalhes no [Anexo A](#anexo-a--atualização-do-backend--tools-06122026).
+
 ## Visão executiva: o que já existe e o que falta
 
 O repositório já possui a base de ingestão e RAG SEI (`PR #12`), o adaptador `Hermes` (`PR #13`), o framework piloto de `Evaluation` (`PR #14` e `PR #15`) e a stack de `CI/CD` e `Portal` (`PR #9` e `PR #10`). Contudo, **o benchmark ainda não pode rodar a coleta comparativa final na `main`** por quatro bloqueios estruturais:
 
-1. **Backend v0.2/v0.3 ainda não entrou na `main`:** o [PR #11](https://github.com/CIIA-DF/benchmark-ciia-hermes/pull/11) (`team/backend`) traz as 6 ferramentas com escrita idempotente, persistência de `ExperimentRun`, fila `/runs`, `scripts.benchmark_batch`, `scripts.export_chat` (JSONL v2) e `agents/compat.py` (`RunBridge`), mas segue aberto aguardando sincronização com `origin/main` e revisão.
+1. **Backend na `main`; falta homologar os workers reais:** o Backend v0.2/v0.3 entrou na `main` pelos PRs #11 e #30 (03 e 04/12) e o PR #42 (H em PostgreSQL 17, corpus e gates) foi mesclado em 06/12/2026 (`bbd9fbd`). Isso inclui as 6 ferramentas com escrita idempotente, persistência de `ExperimentRun`, fila `/runs`, `scripts.benchmark_batch`, `scripts.export_chat` (JSONL v2) e `agents/compat.py` (`RunBridge`). Falta a homologação E2E de Hermes e LangGraph via OpenRouter (#22).
 2. **LangGraph ainda não foi integrado nem testado no repositório principal:** existe implementação em `origin/task/langgraph-grafo`, porém sem PR aberto para `main` e sem suíte em `tests/langgraph/`.
 3. **Entregas recentes de `Evaluation` ainda estão fora da `main`:** consumidor canônico v2 (`canonical_v2.py`), conjunto cego (`blind_set.py`), manifesto de congelamento (`freeze_manifest.json`) e análise de erros (`error_analysis.py`) estão em trabalho local na `team/evaluation`.
 4. **Coleta real, avaliação cega e operação em produção não foram executadas:** faltam o congelamento pré-coleta, as rodadas pareadas `Hermes × LangGraph` contra endpoint LLM real (ADR 003), a dupla avaliação cega e a validação completa na VPS Hostinger.
@@ -23,7 +26,7 @@ xychart-beta
     title "Marcos por frente: na main vs. branch/PR vs. pendente (02/12/2026)"
     x-axis ["Documentos", "Backend", "Hermes", "LangGraph", "Evaluation", "Infra/Portal", "Coordenação"]
     y-axis "Marcos (de 5 por frente)" 0 --> 5
-    bar [3, 1, 4, 0, 2, 3, 1]
+    bar [3, 4, 4, 0, 2, 3, 1]
     line [3, 4, 4, 3, 4, 4, 1]
 ```
 
@@ -33,7 +36,7 @@ xychart-beta
 | Frente | Na `main` | Pronto em branch/PR | Pendente (execução/integração) | Principal bloqueio atual |
 | --- | :---: | :---: | :---: | --- |
 | **Documentos / RAG** | 3 | 0 | 2 | Unificar RAG SEI com Backend e validar 10 consultas |
-| **Backend & Tools** | 1 | 3 (`PR #11`) | 1 | Incorporar `origin/main`, revisar e aprovar `PR #11` |
+| **Backend & Tools** (06/12) | 4 (`PR #11`, `PR #30`, `PR #42`) | 0 | 1 | Homologar os workers reais via OpenRouter (#22) |
 | **Hermes** | 4 | 0 | 1 | Homologação E2E com worker v0.2 e confirmação oficial do runtime |
 | **LangGraph** | 0 | 3 (`task/langgraph-grafo`) | 2 | Criar `tests/langgraph/`, paridade de catálogo e PR para `main` |
 | **Evaluation** | 2 | 2 (`team/evaluation` local) | 1 | PR final, coleta pareada real, avaliação cega e estatística |
@@ -48,7 +51,7 @@ O diagrama a seguir mostra a ordem obrigatória de desbloqueio: sem o Backend v0
 
 ```mermaid
 flowchart TD
-    A["1. Sync e Merge do Backend v0.2/v0.3 (PR #11)"] --> B["2. Unificação RAG SEI + Tools no Backend"]
+    A["1. Backend na main (PRs #11, #30 e #42, feito); falta homologar os workers (#22)"] --> B["2. Unificação RAG SEI + Tools no Backend"]
     A --> C["3. Homologação E2E Hermes (RunBridge + Worker)"]
     A --> D["4. PR e Testes LangGraph (paridade 6 tools)"]
     B --> E["5. Freeze Metodológico (uv.lock, corpus, catalog_version, prompts)"]
@@ -68,7 +71,7 @@ Pela [ADR 002](../05-decisoes/002-atualizacao-manual-equipes.md) e pelo [fluxo G
 
 ```mermaid
 flowchart LR
-    T1["team/backend (PR #11 aberto)"] -->|"Merge origin/main + CI"| M["main (7818bb1)"]
+    T1["team/backend (#11, #30 e #42 mesclados; bloco A pendente)"] -->|"Merge origin/main + CI"| M["main (7818bb1 em 02/12; #42 em bbd9fbd)"]
     T2["task/langgraph-grafo (sem PR)"] -->|"PR com tests/langgraph/"| M
     T3["team/evaluation (local ahead)"] -->|"PR canonical_v2 + freeze"| M
     T4["team/documentos (PR #12 merged)"] -->|"Ajustes de integração RAG"| M
@@ -94,17 +97,27 @@ flowchart LR
 
 ---
 
-### 2. Backend & Tools (`team/backend` — PR #11)
+### 2. Backend & Tools (`team/backend` — PRs #11, #30 e #42 na `main`)
 
-- **Já concluído (no PR #11 aberto):**
-  - API v0.2/v0.3 com as 6 ferramentas (`consultar_processo`, `buscar_documentos`, `ler_documento`, `consultar_requisitos`, `registrar_pendencia`, `salvar_minuta`) incluindo escrita com idempotência por `(run_id, ferramenta, idempotency_key)`.
-  - Migrações com Alembic, autenticação de operador/worker, fila `/runs` com lease/heartbeat, streaming SSE, orquestrador `scripts.benchmark_batch`, exportação canônica JSONL v2 (`scripts.export_chat`), ponte síncrona `agents/compat.py` (`RunBridge`) e registro P10 (`unobserved_tool_calls`).
+> [!NOTE]
+> Atualização de 06/12/2026 (`team/backend` em `52a64ef`). O PR #42 foi mesclado em 06/12/2026 às 02:24 (merge `bbd9fbd`, por gus-ant). Os PRs #43, #44 e #45 (bloco A) estão na `team/backend` e ainda não estão na `main`.
+
+- **Já concluído:**
+  - **Na `main` (PR #11, 03/12, e PR #30, 04/12):** API v0.2/v0.3 com as 6 ferramentas (`consultar_processo`, `buscar_documentos`, `ler_documento`, `consultar_requisitos`, `registrar_pendencia`, `salvar_minuta`) incluindo escrita com idempotência por `(run_id, ferramenta, idempotency_key)`. Migrações Alembic 0001–0012, autenticação de operador/worker, fila `/runs` com lease/heartbeat, streaming SSE, `scripts.benchmark_batch`, exportação canônica JSONL v2 (`scripts.export_chat`), `agents/compat.py` (`RunBridge`), registro P10 (`unobserved_tool_calls`) e importador RAG (ADR 012).
+  - **Na `main` (PR #42, 06/12):** camada H com PostgreSQL 17 testado pela CI (upgrade com dados, 0011 em JSON, trava real no A7, restauração com hash); ferramentas do corpus (#23: `scripts/corpus_manifest.py`, `scripts/verify_reference_queries.py` e [corpus-referencia.md](../04-operacoes/corpus-referencia.md)); qualidade B1–B8 (PRs #34 a #41).
+  - **Na `team/backend`, fora da `main` (bloco A):**
+    - **A1, PR #43:** descrições das tools e dos argumentos (Task 2.7). O `catalog_version()` mudou de `f419b756…` para `f987313ce465f6b4eeefc18c85490d58f750a2bd3d633a7d28a65d461d71f8d7`. O fallback `TOOL_DEFINITIONS` do Hermes foi alinhado ao catálogo, com teste.
+    - **A2, PR #44:** indicadores do bloco O (#27, fechada), em [indicadores.md](../04-operacoes/indicadores.md), com `scripts/indicators.py` (JSONL v2), testes e análise sintética.
+    - **A3, PR #45:** resíduos de qualidade (#28, fechada), em [validacao-q.md](../04-operacoes/validacao-q.md). Mutação de `result_integrity.py` em 291 de 300 (97,0%) e mypy de 14 erros para 0, como gate em catraca.
 - **O que falta fazer:**
-  1. Incorporar `origin/main` na `team/backend` (`git merge --no-ff origin/main`), resolvendo eventuais conflitos com os PRs `#12`, `#13`, `#14` e `#15` já na `main`.
-  2. Validar `scripts.dev check` e a suíte PostgreSQL (`test-integration`) após o merge.
-  3. Obter revisão cruzada das equipes afetadas nas áreas compartilhadas (`contracts/`, `agents/interface.py`, `scripts/validate_repository.py`) e aprovar o `PR #11` na `main`.
-  4. Executar a homologação conjunta com os workers reais de Hermes e LangGraph (conferindo `ExperimentRun` persistido no banco vs. recibo).
-- **Critério de aceite:** `PR #11` aprovado na `main`, migrações Alembic validadas em PostgreSQL 17 e rodada piloto registrada no banco sem erro de contrato.
+  1. Abrir o PR `team/backend` → `main` com o bloco A (#43, #44 e #45). A abertura não implica merge.
+  2. Homologar ponta a ponta os workers reais de Hermes e LangGraph via OpenRouter, na fase 4, depois da consolidação (#22).
+  3. Com a infraestrutura: restauração na VPS e cadeia Compose/Nginx (#21).
+  4. Com Documentos e Metodologia: importar a exportação real do SEI e validar as 10 consultas de referência (#23).
+  5. Aceite da Metodologia sobre os indicadores (#27) e sobre o P10 (#24).
+  6. Revisões das outras equipes: ADR 012 (#20), P10 (#24), P3 e P4 (#25).
+  7. Acompanhamento da qualidade (#47): `noqa` de complexidade até 05/01/2027, decisão da cobertura do diff em 18/12/2026 e teste `test_a5` instável em PostgreSQL.
+- **Critério de aceite:** `PR #11` na `main` (feito em 03/12), migrações Alembic validadas em PostgreSQL 17 (feito pela CI no PR #42) e rodada piloto registrada no banco sem erro de contrato (pendente, #22).
 
 ---
 
@@ -201,6 +214,22 @@ sequenceDiagram
     API-->>Eval: Registros declared + observed + artifacts
     Eval->>Eval: rubric_auto + error_analysis + avaliação cega + Wilcoxon/t
 ```
+
+---
+
+## Anexo A — Atualização do Backend & Tools (06/12/2026)
+
+Atualiza só a frente Backend & Tools, com base em `team/backend` (`52a64ef`). As demais áreas e o cronograma seguem como na data-base de 02/12/2026.
+
+### Pontos de integração do Backend com as outras frentes
+
+| Frente | Ponto de contato |
+| --- | --- |
+| Evaluation | O PR #42 mudou o `uv.lock`, e o `freeze_manifest.json` (PR #17) fixa o hash antigo. O `catalog_version()` também mudou no PR #43, de `f419b756…` para `f987313ce465f6b4eeefc18c85490d58f750a2bd3d633a7d28a65d461d71f8d7`, e o manifesto precisa ser regenerado pela Evaluation depois que o bloco A chegar à `main`. |
+| Hermes e LangGraph | O fallback `TOOL_DEFINITIONS` do Hermes foi alinhado ao catálogo no PR #43. A homologação E2E (#22) é conjunta: o Backend conduz e confere o banco; cada equipe dá o aceite. |
+| Metodologia | Os 7 indicadores de [indicadores.md](../04-operacoes/indicadores.md) pedem aceite das definições (#27) e a decisão de levar o P10 para `declared` (#24). |
+| Documentos | Exportação higienizada e decisão entre corpus sintético e SEI real antes do freeze (#23); revisão da ADR 012 (#20). |
+| Infra e Portal | Restauração na VPS e cadeia Compose/Nginx (#21); revisão de P3 e P4 (#25). |
 
 ---
 

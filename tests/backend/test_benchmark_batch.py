@@ -248,3 +248,26 @@ def test_batch_without_progress_stops_and_reports_unsent(client, corpus):
             emit=rows.append,
         )
     assert [(r["position"], r["status"]) for r in rows] == [(1, "queued"), (2, "not_submitted")]
+
+
+def test_submit_wait_completion_drains_active_runs(client, corpus):
+    items = plan(tasks(corpus, 2), ["simulation"], 1, "rodada-wait")
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        finish_one(client)
+
+    manifest = submit(
+        Operator(client),
+        items,
+        window=10,
+        poll_seconds=0,
+        wait_completion=True,
+        sleep=sleep,
+    )
+    assert len(manifest) == 2
+    assert len(sleeps) >= 2
+    for row in manifest:
+        status = Operator(client).get(f"/runs/{row['run_id']}").json()["status"]
+        assert status in {"succeeded", "failed"}

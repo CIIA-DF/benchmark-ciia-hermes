@@ -99,6 +99,7 @@ def submit(
     window: int = 4,
     poll_seconds: float = 5.0,
     stall_seconds: float = STALL_SECONDS,
+    wait_completion: bool = False,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     emit: Callable[[dict], None] = lambda row: None,
@@ -172,6 +173,9 @@ def submit(
                 active.add(run["run_id"])
             manifest.append(row)
             emit(row)
+        if wait_completion:
+            while active:
+                wait()
     except BaseException:
         # O protocolo pede relatar todas as execuções previstas: o manifesto parcial lista os
         # itens não enviados. Retomar com o mesmo rótulo reaproveita os runs já criados.
@@ -204,6 +208,11 @@ def main():
         help="Desiste só se nenhum run for aceito ou terminar nesse intervalo",
     )
     parser.add_argument("--dry-run", action="store_true", help="Só mostra o plano")
+    parser.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="Retorna após enviar o último run sem aguardar conclusão dos últimos ativos",
+    )
     args = parser.parse_args()
     with open(args.tasks, encoding="utf-8") as stream:
         tasks = json.load(stream)
@@ -232,6 +241,7 @@ def main():
             window=args.window,
             poll_seconds=args.poll_seconds,
             stall_seconds=args.stall_seconds,
+            wait_completion=not args.no_wait,
             emit=lambda row: print(json.dumps(row, ensure_ascii=False), flush=True),
         )
     print(f"runs={len(items)}", file=sys.stderr)

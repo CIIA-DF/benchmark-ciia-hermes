@@ -640,7 +640,8 @@ _DEV006_ANNEXES_MAY_EXIST = re.compile(
     r"h[áa]\s+possibilidade\s+de\s+outros?|"
     r"podem\s+existir\s+no\s+processo\s+(?:de\s+origem|original)|"
     r"processo\s+(?:de\s+origem|original)\s+pode\s+conter|"
-    r"origem\s+pode\s+conter\s+outros?)\b",
+    r"origem\s+pode\s+conter\s+outros?|"
+    r"n[ãa]o\s+(?:se\s+(?:deve|pode)\s+)?inferir\s+(?:a\s+)?aus[êe]ncia\s+de\s+(?:outros?\s+)?(?:anexos?|documentos?))\b",
     re.IGNORECASE,
 )
 

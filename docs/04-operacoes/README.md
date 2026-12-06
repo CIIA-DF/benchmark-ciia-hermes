@@ -96,3 +96,4 @@
 
 - [Exportação canônica v2](exportacao-canonica.md): contrato do arquivo, privacidade, snapshot e migração do consumidor.
 - [Validação E](validacao-e.md): reconciliação do JSONL com o banco e limites de homologação.
+- [Indicadores O](indicadores.md): dicionário dos 7 indicadores sobre o JSONL v2, lacunas e análise sintética (definições pendentes de aceite da Metodologia).

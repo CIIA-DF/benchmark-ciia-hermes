@@ -165,9 +165,11 @@ e para a Metodologia, sem alterar o contrato HTTP:
 - registrar `contracts.catalog.catalog_version()` (SHA-256 do catálogo em JSON canônico) em
   `ExperimentRun.parameters["catalog_version"]` e congelar a versão antes da coleta.
 
-Valor em 25/11/2026, depois do P3 (que acrescentou o pattern sem U+0000 a `content` e
-`evidence_note`): `f419b756f28a47ace8f413ddc7204c66f9e30059991ba8e9b664d05100e77e2c`. O valor
-calculado sobre `d879efb` (22/11) não vale mais. Qualquer mudança nos schemas de entrada das tools
+Valor em 06/12/2026, depois da reescrita das descrições das tools e dos argumentos (Task 2.7):
+`f987313ce465f6b4eeefc18c85490d58f750a2bd3d633a7d28a65d461d71f8d7`. O valor de 25/11/2026,
+depois do P3 (que acrescentou o pattern sem U+0000 a `content` e `evidence_note`),
+`f419b756f28a47ace8f413ddc7204c66f9e30059991ba8e9b664d05100e77e2c`, não vale mais, assim como o
+valor calculado sobre `d879efb` (22/11). Qualquer mudança nos schemas de entrada das tools
 muda a versão; recalcule com `python -c "from contracts.catalog import catalog_version;
 print(catalog_version())"` antes de congelar.
 

@@ -3214,19 +3214,19 @@ components:
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Document Id
-          description: Documento que contém o trecho citado.
+          description: Documento do trecho citado, igual ao document_id do resultado de busca.
         chunk_id:
           type: string
           maxLength: 120
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Chunk Id
-          description: Identificador do trecho citado nesse documento.
+          description: Trecho citado, igual ao chunk_id do resultado de busca.
         page:
           type: integer
           minimum: 1.0
           title: Page
-          description: Número da página de origem do trecho, a partir de 1.
+          description: Página do trecho, igual ao page do resultado de busca (a partir de 1).
       additionalProperties: false
       type: object
       required:
@@ -3514,7 +3514,8 @@ components:
           type: string
           const: inventory
           title: Kind
-          description: Identifica referência ao inventário.
+          description: 'Sempre inventory: a fonte é o inventário do processo, usada para fundamentar uma
+            limitação da exportação.'
           default: inventory
         process_id:
           type: string
@@ -3522,14 +3523,14 @@ components:
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Process Id
-          description: Processo a que o inventário pertence.
+          description: Processo do inventário, igual ao process_id de consultar_processo.
         corpus_version:
           type: string
           maxLength: 120
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Corpus Version
-          description: Versão do corpus a que o inventário pertence.
+          description: Versão do corpus do inventário, igual à de consultar_processo.
       additionalProperties: false
       type: object
       required:
@@ -3682,14 +3683,15 @@ components:
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Idempotency Key
-          description: Chave da escrita; reutilize-a apenas com a mesma ferramenta e conteúdo da entrada.
+          description: Chave única desta escrita, escolhida pelo agente (por exemplo, pendencia-REQ-01).
+            Reenvie a mesma chave só para repetir a mesma escrita, com o mesmo conteúdo.
         content:
           type: string
           maxLength: 100000
           minLength: 1
           pattern: ^[^\x00]+$
           title: Content
-          description: Texto integral da minuta ou pendência a persistir.
+          description: Texto integral da pendência ou da minuta a gravar, até 100.000 caracteres.
         evidence:
           items:
             anyOf:
@@ -3698,21 +3700,22 @@ components:
           type: array
           minItems: 1
           title: Evidence
-          description: Referências a trechos ou ao inventário que fundamentam o texto.
+          description: 'Pelo menos uma fonte: trechos devolvidos por buscar_documentos (document_id, chunk_id,
+            page) ou o inventário do processo (kind=inventory).'
         evidence_note:
           type: string
           maxLength: 100000
           minLength: 1
           pattern: ^[^\x00]+$
           title: Evidence Note
-          description: Explicação de como as referências fundamentam o texto.
+          description: Explique como cada fonte citada sustenta o texto.
         requirement_id:
           type: string
           maxLength: 120
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Requirement Id
-          description: Identificador do requisito no checklist da execução.
+          description: Requisito do checklist, igual a um requirement_id de consultar_requisitos.
       additionalProperties: false
       type: object
       required:
@@ -3854,7 +3857,8 @@ components:
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Document Id
-          description: Identificador de documento no corpus autorizado.
+          description: Identificador do documento, como aparece no inventário de consultar_processo ou
+            nos resultados de buscar_documentos.
         pages:
           anyOf:
           - items:
@@ -3863,7 +3867,8 @@ components:
             minItems: 1
           - type: 'null'
           title: Pages
-          description: Números de páginas positivas e distintas; omita ou use null para todas.
+          description: Números das páginas físicas a ler, a partir de 1 e sem repetição; omita ou use
+            null para ler todas.
       additionalProperties: false
       type: object
       required:
@@ -4177,13 +4182,14 @@ components:
           minLength: 1
           pattern: ^[^\x00]+$
           title: Query
-          description: Busca literal; U+0000 não é permitido.
+          description: Termo ou frase literal a procurar, de 1 a 200 caracteres; prefira um trecho curto
+            copiado do documento. U+0000 não é permitido.
         limit:
           type: integer
           maximum: 20.0
           minimum: 1.0
           title: Limit
-          description: Número máximo de trechos retornados; padrão 5.
+          description: Número máximo de trechos retornados, de 1 a 20; padrão 5.
           default: 5
       additionalProperties: false
       type: object
@@ -4479,14 +4485,15 @@ components:
           minLength: 1
           pattern: ^[A-Za-z0-9_.:-]+$
           title: Idempotency Key
-          description: Chave da escrita; reutilize-a apenas com a mesma ferramenta e conteúdo da entrada.
+          description: Chave única desta escrita, escolhida pelo agente (por exemplo, pendencia-REQ-01).
+            Reenvie a mesma chave só para repetir a mesma escrita, com o mesmo conteúdo.
         content:
           type: string
           maxLength: 100000
           minLength: 1
           pattern: ^[^\x00]+$
           title: Content
-          description: Texto integral da minuta ou pendência a persistir.
+          description: Texto integral da pendência ou da minuta a gravar, até 100.000 caracteres.
         evidence:
           items:
             anyOf:
@@ -4495,14 +4502,15 @@ components:
           type: array
           minItems: 1
           title: Evidence
-          description: Referências a trechos ou ao inventário que fundamentam o texto.
+          description: 'Pelo menos uma fonte: trechos devolvidos por buscar_documentos (document_id, chunk_id,
+            page) ou o inventário do processo (kind=inventory).'
         evidence_note:
           type: string
           maxLength: 100000
           minLength: 1
           pattern: ^[^\x00]+$
           title: Evidence Note
-          description: Explicação de como as referências fundamentam o texto.
+          description: Explique como cada fonte citada sustenta o texto.
       additionalProperties: false
       type: object
       required:

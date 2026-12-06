@@ -145,3 +145,14 @@ def test_inject_tool_context_overrides_model_supplied_context_fields():
     # Garante que os argumentos originais não foram mutados
     assert adversarial_arguments["run_id"] == "00000000-0000-0000-0000-000000000000"
     assert adversarial_arguments["process_id"] == "PROC-HACKED-999"
+
+
+def test_tool_definitions_descriptions_match_shared_catalog():
+    from agents.hermes.tools import TOOL_DEFINITIONS
+    from contracts.catalog import TOOLS as CATALOG_TOOLS
+
+    assert [name for name, _, _ in TOOL_DEFINITIONS] == EXPECTED_TOOL_NAMES
+    assert set(CATALOG_TOOLS) == set(EXPECTED_TOOL_NAMES)
+
+    for name, description, _ in TOOL_DEFINITIONS:
+        assert description == CATALOG_TOOLS[name].description, name

@@ -1,6 +1,7 @@
 """Atualização revisada de schema; adoção do legado apenas após comparação exata."""
 
 from pathlib import Path
+from typing import cast
 
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -21,7 +22,7 @@ def schema_revisions(connection) -> tuple[str | None, str]:
 
     head = ScriptDirectory.from_config(alembic_config()).get_current_head()
     current = MigrationContext.configure(connection).get_current_revision()
-    return current, head
+    return current, cast(str, head)  # só é None sem revisões; o repositório sempre as tem
 
 
 def migrate(engine, revision="head", *, downgrade=False):

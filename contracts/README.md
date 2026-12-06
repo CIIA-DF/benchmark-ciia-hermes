@@ -503,3 +503,11 @@ Completa o P3: `ExperimentRun.parameters` (nomes com 1 a 120 caracteres e valore
 ## Chamadas que nunca chegaram ao servidor — 25/11/2026 (P10)
 
 `ToolClient` e `AsyncToolClient` passam a separar em `unobserved` as chamadas lógicas cujas tentativas falharam todas antes do envio (`ConnectError`, `ConnectTimeout`, `PoolTimeout`). Essas chamadas saem de `ExperimentRun.tool_calls`, que continua igual ao histórico do servidor (regra do A2). A quantidade vai em `parameters["unobserved_tool_calls"]` (`UNOBSERVED_PARAMETER`), inteiro ≥ 0 e não decrescente entre revisões, recusado com 422/409 fora disso. A `RunBridge`, o `ExperimentSink` e o simulador gravam a contagem inclusive quando é 0. Não muda `contract_version` 0.3, `ExperimentRun` 0.1 nem `catalog_version()`. [Validação P2](../docs/04-operacoes/validacao-p2.md#p10--item-1-perda-de-transporte). Aceite da Metodologia e revisão de Hermes, LangGraph e Evaluation pendentes.
+
+## Descrições das tools e dos argumentos — 06/12/2026 (Task 2.7)
+
+As descrições das seis tools e dos argumentos (`contracts/catalog.py` e `contracts/models.py`) foram reescritas para o modelo: dizem o que cada ferramenta faz, quando usá-la e o que devolve, com os campos retornados. Os títulos gerados pelo Pydantic, que só repetiam o nome do campo em inglês (`Query`, `Limit`), saíram do catálogo. O fallback de `agents/hermes/tools.py`, usado só quando `contracts.catalog` não pode ser importado, passa a ter as mesmas descrições, e um teste em `tests/hermes/test_hermes_tools.py` garante a igualdade.
+
+`catalog_version()` muda de `f419b756f28a47ace8f413ddc7204c66f9e30059991ba8e9b664d05100e77e2c` (valor de 25/11/2026) para `f987313ce465f6b4eeefc18c85490d58f750a2bd3d633a7d28a65d461d71f8d7`. O valor de 25/11 não vale mais. Não muda API HTTP, `contract_version` 0.3 nem `ExperimentRun` 0.1.
+
+Consumidores afetados: Hermes (usa o catálogo e o fallback alinhado), LangGraph (recebe o novo catálogo) e o `freeze_manifest.json` da Evaluation (PR #17), que fixa o `catalog_version` antigo e precisa ser regenerado antes do freeze. Revisão das equipes consumidoras permanece manual. [Integração dos agentes](../docs/04-operacoes/integracao-agentes.md).

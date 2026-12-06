@@ -147,10 +147,14 @@ class SearchInput(ToolContext):
         min_length=1,
         max_length=200,
         pattern=r"^[^\x00]+$",
-        description="Busca literal; U+0000 não é permitido.",
+        description="Termo ou frase literal a procurar, de 1 a 200 caracteres; prefira um "
+        "trecho curto copiado do documento. U+0000 não é permitido.",
     )
     limit: StrictInt = Field(
-        default=5, ge=1, le=20, description="Número máximo de trechos retornados; padrão 5."
+        default=5,
+        ge=1,
+        le=20,
+        description="Número máximo de trechos retornados, de 1 a 20; padrão 5.",
     )
 
 
@@ -174,11 +178,15 @@ class SearchResult(ToolContext):
 class ReadInput(ToolContext):
     """Seleção de documento e, opcionalmente, de suas páginas."""
 
-    document_id: Identifier = Field(description="Identificador de documento no corpus autorizado.")
+    document_id: Identifier = Field(
+        description="Identificador do documento, como aparece no inventário de "
+        "consultar_processo ou nos resultados de buscar_documentos."
+    )
     pages: list[StrictInt] | None = Field(
         default=None,
         min_length=1,
-        description="Números de páginas positivas e distintas; omita ou use null para todas.",
+        description="Números das páginas físicas a ler, a partir de 1 e sem repetição; omita "
+        "ou use null para ler todas.",
     )
 
     @model_validator(mode="after")
@@ -230,10 +238,14 @@ class RequirementsResult(ToolContext):
 class Evidence(Contract):
     """Referência verificável a um trecho e à página de origem no corpus."""
 
-    document_id: Identifier = Field(description="Documento que contém o trecho citado.")
-    chunk_id: Identifier = Field(description="Identificador do trecho citado nesse documento.")
+    document_id: Identifier = Field(
+        description="Documento do trecho citado, igual ao document_id do resultado de busca."
+    )
+    chunk_id: Identifier = Field(
+        description="Trecho citado, igual ao chunk_id do resultado de busca."
+    )
     page: StrictInt = Field(
-        ge=1, description="Número da página de origem do trecho, a partir de 1."
+        ge=1, description="Página do trecho, igual ao page do resultado de busca (a partir de 1)."
     )
 
 
@@ -241,33 +253,42 @@ class InventoryEvidence(Contract):
     """Referência ao inventário para fundamentar uma limitação da exportação."""
 
     kind: Literal["inventory"] = Field(
-        default="inventory", description="Identifica referência ao inventário."
+        default="inventory",
+        description="Sempre inventory: a fonte é o inventário do processo, usada para "
+        "fundamentar uma limitação da exportação.",
     )
-    process_id: Identifier = Field(description="Processo a que o inventário pertence.")
-    corpus_version: Identifier = Field(description="Versão do corpus a que o inventário pertence.")
+    process_id: Identifier = Field(
+        description="Processo do inventário, igual ao process_id de consultar_processo."
+    )
+    corpus_version: Identifier = Field(
+        description="Versão do corpus do inventário, igual à de consultar_processo."
+    )
 
 
 class WriteInput(ToolContext):
     """Entrada comum de escrita fundamentada com chave para repetição idempotente."""
 
     idempotency_key: Identifier = Field(
-        description="Chave da escrita; reutilize-a apenas com a mesma ferramenta "
-        "e conteúdo da entrada."
+        description="Chave única desta escrita, escolhida pelo agente (por exemplo, "
+        "pendencia-REQ-01). Reenvie a mesma chave só para repetir a mesma escrita, com o "
+        "mesmo conteúdo."
     )
-    content: Text = Field(description="Texto integral da minuta ou pendência a persistir.")
+    content: Text = Field(
+        description="Texto integral da pendência ou da minuta a gravar, até 100.000 caracteres."
+    )
     evidence: list[Evidence | InventoryEvidence] = Field(
-        min_length=1, description="Referências a trechos ou ao inventário que fundamentam o texto."
+        min_length=1,
+        description="Pelo menos uma fonte: trechos devolvidos por buscar_documentos "
+        "(document_id, chunk_id, page) ou o inventário do processo (kind=inventory).",
     )
-    evidence_note: Text = Field(
-        description="Explicação de como as referências fundamentam o texto."
-    )
+    evidence_note: Text = Field(description="Explique como cada fonte citada sustenta o texto.")
 
 
 class PendencyInput(WriteInput):
     """Pendência associada a um requisito do checklist versionado."""
 
     requirement_id: Identifier = Field(
-        description="Identificador do requisito no checklist da execução."
+        description="Requisito do checklist, igual a um requirement_id de consultar_requisitos."
     )
 
 

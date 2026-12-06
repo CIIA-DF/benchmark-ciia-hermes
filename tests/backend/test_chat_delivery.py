@@ -43,6 +43,42 @@ def test_catalog_exposes_guidance_for_tool_arguments():
     assert write["$defs"]["InventoryEvidence"]["properties"]["kind"]["description"]
 
 
+def test_tool_descriptions_state_purpose_usage_and_output():
+    """Cada descrição diz o que a tool faz, quando usar e o que devolve."""
+    output_fields = {
+        "consultar_processo": ("process", "inventory"),
+        "buscar_documentos": ("items", "chunk_id", "page"),
+        "ler_documento": ("document", "pages"),
+        "consultar_requisitos": ("items", "requirement_id"),
+        "registrar_pendencia": ("artifact_id", "replayed", "idempotency_conflict"),
+        "salvar_minuta": ("artifact_id", "replayed", "idempotency_conflict"),
+    }
+    for tool in tool_catalog():
+        description = tool["description"]
+        assert "Use " in description, tool["name"]
+        assert "Retorna" in description, tool["name"]
+        for field in output_fields[tool["name"]]:
+            assert field in description, (tool["name"], field)
+
+
+def test_catalog_drops_generated_titles():
+    def titles(node):
+        if isinstance(node, dict):
+            for key in ("properties", "$defs"):
+                for child in node.get(key, {}).values():
+                    if "title" in child:
+                        yield child["title"]
+            for value in node.values():
+                yield from titles(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from titles(value)
+
+    for tool in tool_catalog():
+        assert "title" not in tool["parameters"]
+        assert list(titles(tool["parameters"])) == [], tool["name"]
+
+
 @pytest.mark.parametrize("executor", ["hermes", "langgraph"])
 def test_real_executor_requires_real_factory(executor):
     with pytest.raises(ValueError, match="exige fábrica"):

@@ -194,10 +194,11 @@ def rotate_token(engine: Engine, principal_id: str, token: str) -> None:
 def bootstrap(engine: Engine) -> None:
     # Configuração inicial local é limitada ao corpus fictício, sem curingas de acesso.
     grants = [("PROC-DEMO-001", "synthetic-v1")]
-    for env, name, role in [
+    identities: list[tuple[str, str, Role]] = [
         ("BACKEND_OPERATOR_TOKEN", "local-operator", "operator"),
         ("BACKEND_WORKER_TOKEN", "simulation-worker", "worker"),
-    ]:
+    ]
+    for env, name, role in identities:
         token = os.getenv(env)
         if token:
             try:

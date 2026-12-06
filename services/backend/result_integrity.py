@@ -2,14 +2,14 @@
 
 from collections import defaultdict
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from contracts.models import ExperimentRun, ToolContext
-from services.backend.artifact_integrity import validate_artifact
+from services.backend.artifact_integrity import WriterTool, validate_artifact
 from services.backend.errors import fail
 from services.backend.schema import (
     artifacts,
@@ -129,6 +129,10 @@ def validate_experiment_history(
                 or (expected_hash is not None and artifact["input_sha256"] != expected_hash)
             ):
                 fail(422, "validation_error", "Artefato não corresponde ao efeito da chamada.")
-            validate_artifact(artifact, expected_tool=item.tool, expected_context=context)
+            validate_artifact(
+                cast(Mapping[str, Any], artifact),
+                expected_tool=cast(WriterTool, item.tool),  # item.tool in WRITERS, acima
+                expected_context=context,
+            )
         # A client error may coexist with a confirmed effect or a prepared 200.
         # client_received remains unknown; no duration or delivery equality is imposed.

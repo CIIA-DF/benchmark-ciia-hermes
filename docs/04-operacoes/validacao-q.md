@@ -78,7 +78,7 @@ Os 9 sobreviventes não têm teste possível que os distinga do original. Diffs 
 Catraca:
 
 - `scripts/dev.py`: `report_mypy` virou `check_mypy`. `parse_mypy_error_count` extrai a contagem (`Success: no issues found` = 0, `Found N error(s) in ...`; qualquer outra saída é `None`). `mypy_verdict` falha acima de `MYPY_MAX_ERRORS` (**0**) ou com saída ilegível, e avisa para baixar a constante se a contagem cair abaixo dela. O `scripts.dev check` usa `check_mypy` e, como o job `quality` roda esse comando, o mypy passa a barrar no PR.
-- `tests/backend/test_dev_mypy.py`: parser e veredito (saída sintética, sem rodar o mypy), `MYPY_MAX_ERRORS == 0`, e catraca de `# type: ignore` em `services/backend` e `contracts` (limite **2**, cada um com código entre colchetes e justificativa).
+- `tests/backend/test_dev_mypy.py`: parser e veredito (saída sintética, sem rodar o mypy), `MYPY_MAX_ERRORS == 0`, e catraca de `# type: ignore` em `services/backend` e `contracts` (limite **2**, cada um com código entre colchetes e justificativa). Contra o furo apontado na revisão: um teste proíbe comentários `# mypy: ...` (como `ignore-errors`) em `services/backend` e `contracts`, outro exige `warn_unused_ignores = true` e proíbe `ignore_errors`, `disable_error_code` e `overrides` em `[tool.mypy]`. Com `warn_unused_ignores`, um dos 2 `ignore` que deixar de ser necessário vira erro.
 - Evidência de que barra: com `TEMP_TYPE_ERROR: int = "nao e inteiro"` acrescentado a `services/backend/hashing.py`, `python -m scripts.dev check` passou por ruff, import-linter e `validate_repository`, e falhou no mypy com `mypy: 1 erros, acima do limite 0 (MYPY_MAX_ERRORS)` (código de saída 1; o `pytest` nem chegou a rodar). A alteração foi revertida.
 
 ## Comandos e resultados
@@ -116,4 +116,30 @@ Falha pré-existente observada: `tests/backend/test_a5.py::test_expiry_and_claim
 
 ## Revisão por agente (review.md, seção 9)
 
-A preencher.
+Revisão de 06/12/2026 pelo agente revisor (A3.1), no PR #45 (`cf79c54` mais a rodada de correções abaixo), seguindo o roteiro da seção 9. Comandos rodados na worktree da tarefa, em Windows; PostgreSQL 17 no contêiner `pg17`.
+
+| Critério | Estado | Evidência |
+| --- | --- | --- |
+| Testes | cumprido | `uv run --locked python -m scripts.dev check` (SQLite): saída 0, 852 aprovados, 18 pulados (os mesmos de antes, só PostgreSQL) |
+| Cobertura (total ≥ 94%, nenhum módulo abaixo do atual) | cumprido | `TEST_DATABASE_URL=… scripts.dev test-coverage` (PostgreSQL 17): saída 0, 710 aprovados, 14 pulados, **95,54%**; `storage.py` 86% (linha de base 84%), `experiments.py` 89% |
+| Mutação de `result_integrity.py` | cumprido (escore não remedido) | Mutantes 17, 38, 51, 70, 80 e 202 reaplicados à mão numa cópia: cada um é morto pelo teste citado na seção 1, e o 78 sobrevive, como declarado. O SQL compilado do 82/84 só inverte os lados do `ON` (SQLite e PostgreSQL). Equivalências da seção 3 conferidas no código. O escore de 97,0% vem da medição do autor; o revisor não refez a rodada completa |
+| Complexidade e tamanho | cumprido | `ruff check .` sem erros (`C901` ≤ 15, `PLR0915` ≤ 60); `test_module_size.py` passa; `app.py` continua com 827 linhas e `execution.py` com 1.286; nenhuma função cresceu além de anotações e `cast` |
+| Dependências | cumprido | `import-linter`: 1 contrato mantido, 0 quebrados |
+| Lint e formatação, links, YAML | cumprido | `ruff check`, `ruff format --check` (340 arquivos) e `validate_repository` sem erros |
+| Tipos (mypy em catraca) | cumprido | `python -m mypy`: `Success: no issues found in 17 source files`, também com `warn_unused_ignores`; `check` imprime `mypy: 0 erros (limite 0)`. `check_mypy` falha com saída ilegível (simulado: traceback com código 2 e saída vazia). Exatamente 2 `# type: ignore`, cada um com código e justificativa (`MAX_TYPE_IGNORES = 2`) |
+| Gate burlado | nenhum sinal | O diff não acrescenta `noqa` (continuam os 2 datados), `skip`, `xfail` nem limite afrouxado; `--cov-fail-under=94` inalterado |
+
+Também conferido, sem achado:
+- Os `cast` não mudam comportamento.
+- `item.tool in WRITERS` e `artifact` não nulo são garantidos antes da chamada.
+- O parâmetro P10 chega a `check_revision` já validado por `check_scope`, nos dois lados.
+- `make_engine` mantém a mesma semântica para `None`, `""` e objeto `URL`.
+
+**Achado da rodada 1 (corrigido).** A catraca do mypy podia ser burlada sem nenhum `type: ignore`. Com `# mypy: ignore-errors` na primeira linha de `services/backend/hashing.py` e um erro de tipo real no mesmo arquivo, o mypy respondia `Success` e `test_dev_mypy.py` passava (reproduzido numa cópia). Correção:
+- `warn_unused_ignores = true` em `[tool.mypy]`;
+- `test_no_inline_mypy_configuration_comments`, que proíbe comentários `# mypy:` em `services/backend` e `contracts`;
+- `test_mypy_configuration_does_not_silence_errors`, que proíbe `ignore_errors`, `disable_error_code` e `overrides` em `[tool.mypy]`.
+
+Refeita a prova, o teste novo falha com a diretiva. Nit também corrigido: o comentário de `experiments.py` passou a dizer que o inteiro é validado em `check_scope`.
+
+**Veredito:** aceito, após 1 rodada. Não verificado pelo revisor: a rodada completa de mutação (39 min em contêiner Linux) e a instabilidade de `test_a5` no PostgreSQL, que não se repetiu nas execuções da revisão.

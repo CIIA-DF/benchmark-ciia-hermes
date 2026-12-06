@@ -6,6 +6,7 @@ Nada aqui roda o mypy de verdade; a saída é sintética.
 import io
 import re
 import tokenize
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Linha de base de 06/12/2026: app.py (method-assign) e contracts/execution.py (assignment).
 MAX_TYPE_IGNORES = 2
 IGNORE = re.compile(r"#\s*type:\s*ignore\b")
+INLINE_CONFIG = re.compile(r"^#\s*mypy:")
 IGNORE_WITH_CODE_AND_REASON = re.compile(r"#\s*type:\s*ignore\[[a-z-]+(,\s*[a-z-]+)*\]\s+#\s*\S+")
 
 
@@ -56,19 +58,23 @@ def test_final_limit_is_zero_errors():
     assert MYPY_MAX_ERRORS == 0
 
 
-def comments_with_type_ignore(path):
+def comments_matching(path, pattern):
     source = path.read_text(encoding="utf-8")
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type == tokenize.COMMENT and IGNORE.search(token.string):
+        if token.type == tokenize.COMMENT and pattern.search(token.string):
             yield f"{path.relative_to(ROOT)}:{token.start[0]}", token.string
 
 
-def all_type_ignores():
+def comments_in_typed_code(pattern):
     found = []
     for folder in ("services/backend", "contracts"):
         for path in sorted((ROOT / folder).rglob("*.py")):
-            found.extend(comments_with_type_ignore(path))
+            found.extend(comments_matching(path, pattern))
     return found
+
+
+def all_type_ignores():
+    return comments_in_typed_code(IGNORE)
 
 
 def test_type_ignore_count_does_not_grow():
@@ -79,3 +85,15 @@ def test_type_ignore_count_does_not_grow():
 def test_every_type_ignore_has_code_and_reason():
     for where, comment in all_type_ignores():
         assert IGNORE_WITH_CODE_AND_REASON.search(comment), f"{where}: {comment}"
+
+
+def test_no_inline_mypy_configuration_comments():
+    # "# mypy: ignore-errors" silenciaria o arquivo inteiro sem passar pela catraca.
+    assert comments_in_typed_code(INLINE_CONFIG) == []
+
+
+def test_mypy_configuration_does_not_silence_errors():
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mypy"]
+    assert config.get("warn_unused_ignores") is True
+    assert not config.get("ignore_errors") and not config.get("disable_error_code")
+    assert not config.get("overrides"), "overrides de mypy exigem revisão da catraca"

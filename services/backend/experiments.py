@@ -110,7 +110,9 @@ def check_revision(previous: ExperimentRun, run: ExperimentRun) -> None:
         or run.evaluator != previous.evaluator
         or (
             UNOBSERVED_PARAMETER in previous.parameters
-            and cast(int, run.parameters.get(UNOBSERVED_PARAMETER, -1))  # int validado acima
+            and cast(
+                int, run.parameters.get(UNOBSERVED_PARAMETER, -1)
+            )  # int validado em check_scope (este e o anterior)
             < cast(int, previous.parameters[UNOBSERVED_PARAMETER])
         )
     ):

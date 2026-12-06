@@ -44,6 +44,7 @@ python_version = "3.12"
 files = ["services/backend"]
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
+warn_unused_ignores = true
 mypy_path = "."
 cache_dir = ".mypy_cache"
 

@@ -26,6 +26,7 @@ EMBEDDING_DEFAULTS = {
 
 
 class RetrievalMode(StrEnum):
+    KEYWORD = "keyword"
     DENSE = "dense"
     HYBRID = "hybrid"
     HYBRID_RERANK = "hybrid_rerank"

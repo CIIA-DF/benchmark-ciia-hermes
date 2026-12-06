@@ -69,6 +69,8 @@ Documentos e consultas usam o mesmo modelo de embeddings normalizados. A primeir
 
 ### Contrato experimental para Tools
 
+As seis ferramentas canônicas continuam no Backend. Para indexar os trechos canônicos e habilitar o ranking em `buscar_documentos` em um corpus autorizado de desenvolvimento, siga a [integração RAG e Tools](INTEGRACAO-TOOLS.md). As evidências das dez consultas estão no [relatório de integração](RELATORIO-INTEGRACAO.md).
+
 Abra `http://127.0.0.1:8010/docs` para consultar o OpenAPI. O contrato `POST /api/query` é independente das rotas `/tools/*` do benchmark. A equipe de Backend/Tools deve revisar o consumo desse contrato antes de ligar os adaptadores Hermes e LangGraph.
 
 ```powershell
@@ -83,7 +85,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8010/api/query `
     -ContentType 'application/json' -Body ($consulta | ConvertTo-Json)
 ```
 
-Os modos são `dense`, `hybrid` e `hybrid_rerank`. A resposta contém o modo efetivo, o perfil de embeddings e `results` em ordem de relevância. Cada item traz texto, ID do chunk, processo, tipo e ID SEI quando extraído, nome do PDF, intervalo de páginas e páginas que contribuíram com texto. As pontuações `vector_score`, `keyword_score`, `rrf_score` e `rerank_score` ficam `null` quando indisponíveis. O campo `exact_identifier_match` indica correspondência lexical por identificador. O Top-K de saída aceita de 1 a 100 e aumenta a lista de candidatos quando necessário.
+Os modos são `keyword`, `dense`, `hybrid` e `hybrid_rerank`. A resposta contém o modo efetivo, o perfil de embeddings e `results` em ordem de relevância. Cada item traz texto, ID do chunk, processo, tipo e ID SEI quando extraído, nome do PDF, intervalo de páginas e páginas que contribuíram com texto. As pontuações `vector_score`, `keyword_score`, `rrf_score` e `rerank_score` ficam `null` quando indisponíveis. O campo `exact_identifier_match` indica correspondência lexical por identificador. O Top-K de saída aceita de 1 a 100 e aumenta a lista de candidatos quando necessário.
 
 O healthcheck verifica a conexão e a compatibilidade do perfil registrado. Entrada inválida retorna 422. Banco, perfil ou modelo indisponível retorna 503. Uma busca sem resultados retorna 200 com lista vazia e indica apenas a cobertura da exportação indexada.
 
@@ -153,7 +155,7 @@ Os novos testes usam PDFs e textos sintéticos. Os testes existentes que depende
 uv run --locked python -m scripts.evaluate scripts/queries.example.jsonl --unit documento_sei_id
 ```
 
-O avaliador executa as mesmas perguntas nos três modos, com Top-K padrão de 5. Gera latência mediana e p95 por modo, perfil do modelo e referências recuperadas em `app/data/reports/evaluation.json`. A primeira consulta pode incluir carregamento do modelo. Para pontuar uma consulta, preencha `relevant_ids` com os IDs revisados por uma pessoa. O relatório calcula Recall@K, Hit Rate@K, MRR@K e nDCG@K apenas para perguntas anotadas. Na unidade documento, o Top-K ainda conta posições de chunks e cada documento relevante contribui uma vez. Os exemplos fornecidos ficam sem rótulos até conferência no PDF.
+O avaliador executa as mesmas perguntas nos modos de recuperação, com Top-K padrão de 5. Gera latência mediana e p95 por modo, perfil do modelo e referências recuperadas em `app/data/reports/evaluation.json`. A primeira consulta pode incluir carregamento do modelo. Para pontuar uma consulta, preencha `relevant_ids` com os IDs revisados por uma pessoa. O relatório calcula Recall@K, Hit Rate@K, MRR@K e nDCG@K apenas para perguntas anotadas. Na unidade documento, o Top-K ainda conta posições de chunks e cada documento relevante contribui uma vez. Os exemplos fornecidos ficam sem rótulos até conferência no PDF.
 
 ### Validação local inicial
 

@@ -58,6 +58,9 @@ class ToolService:
         call = self.attempt(
             name, tool_call_id, digest(query.model_dump(mode="json")), physical_attempt_id
         )
+        ranker = self.corpus.rag if name == "buscar_documentos" else None
+        if ranker is not None and ranker.corpus_version != query.corpus_version:
+            ranker = None
         try:
             if tool_call_id is not None and call["tool_call_id"] != tool_call_id:
                 fail(422, "validation_error", "Identificador de chamada inválido.")
@@ -70,8 +73,17 @@ class ToolService:
                     write=name in {"registrar_pendencia", "salvar_minuta"},
                 )
                 self.execution.reserve_tool_call(conn, row["run_id"], call)
+                context = row["context"]
+                if ranker is not None:
+                    self.corpus.process(conn, context)
             if name in {"registrar_pendencia", "salvar_minuta"}:
                 return self.execution.write_artifact(actor, query, lease, name, call)
+            # A inferência pode levar segundos. Libere o lock do run e reautorize antes do retorno.
+            ranked = (
+                ranker.rank(self.execution.engine, context, query.query, query.limit)
+                if ranker is not None
+                else None
+            )
             readers = {
                 "consultar_processo": self.process,
                 "buscar_documentos": self.search,
@@ -80,7 +92,11 @@ class ToolService:
             }
             with self.execution.transaction() as conn:
                 row = self.execution.tool_context(conn, actor, query, lease, call)
-                output = readers[name](conn, row["context"], query)
+                output = (
+                    self.search(conn, row["context"], query, ranked=ranked)
+                    if ranked is not None
+                    else readers[name](conn, row["context"], query)
+                )
                 output = TOOLS[name].output_model.model_validate(output)
                 self.execution.tool_attempt(conn, str(query.run_id), call, 200)
             return output
@@ -143,7 +159,7 @@ class ToolService:
         except ValidationError:
             fail(500, "invalid_response", "Resposta de processo inconsistente.", context["run_id"])
 
-    def search(self, conn, context, query):
+    def search(self, conn, context, query, *, ranked=None):
         try:
             process = Process.model_validate(self.corpus.process(conn, context))
             if (process.process_id, process.corpus_version, process.requirements_version) != (
@@ -152,10 +168,11 @@ class ToolService:
                 context["requirements_version"],
             ):
                 raise ValueError("Search process context mismatch")
+            options = {"ranked": ranked} if ranked is not None else {}
             output = SearchResult(
                 **context,
                 export_completeness=process.export_completeness,
-                items=self.corpus.search(conn, context, query.query, query.limit),
+                items=self.corpus.search(conn, context, query.query, query.limit, **options),
             )
             if len(output.items) > query.limit:
                 raise ValueError("Search exceeded requested limit")

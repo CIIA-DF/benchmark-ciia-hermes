@@ -116,7 +116,7 @@ def test_active_run_counts_in_distribution_not_as_closed():
     result = indicators.finished_runs(runs)
     assert (result["numerator"], result["denominator"]) == (1, 2)
     assert result["distribution"]["running"] == 1
-    assert result["gaps"]["runs_na_fila_sem_inicio"] == 1
+    assert result["gaps"]["runs_ativos_sem_inicio"] == 1
     assert result["gaps"]["runs_encerrados_sem_inicio"] == 1
 
 
@@ -237,3 +237,90 @@ def test_by_executor_and_task(tmp_path, capsys):
     assert indicators.main([str(path)]) == 1
     assert "export_version" in capsys.readouterr().err
     assert indicators.main([str(tmp_path / "ausente.jsonl")]) == 1
+
+
+def test_orphan_attempt_counts_in_attempt_error_not_logical_success():
+    item = run(calls=[("c", READ)], attempts=[attempt("c", 200, 1), attempt("x", 500, 2)])
+    result = indicators.compute([item])
+    assert result["logical_success"]["gaps"]["tentativas_sem_chamada_logica"] == 1
+    assert (result["attempt_error"]["numerator"], result["attempt_error"]["denominator"]) == (1, 2)
+
+
+def test_write_without_known_outcome_is_gap_not_denominator():
+    item = run(calls=[("w", DRAFT)], attempts=[attempt("w", None, 1)])
+    result = indicators.confirmed_effect([item])
+    assert result["gaps"]["escritas_sem_desfecho_conhecido"] == 1
+    assert result["denominator"] == 0 and result["value"] is None
+
+
+def test_retry_unknown_attempt_gap_and_ordering():
+    unknown_after = run(calls=[("c", READ)], attempts=[attempt("c", 500, 1), attempt("c", None, 2)])
+    result = indicators.retry_recovery([unknown_after])
+    assert result["gaps"]["chamadas_com_tentativa_sem_desfecho"] == 1
+    assert (result["numerator"], result["denominator"]) == (0, 1)
+    # um 2xx depois de tentativa sem desfecho, mas sem erro anterior, não é recuperação
+    no_prior_error = run(
+        calls=[("c", READ)],
+        attempts=[attempt("c", None, 1), attempt("c", 200, 2), attempt("c", 500, 3)],
+    )
+    result = indicators.retry_recovery([no_prior_error])
+    assert (result["numerator"], result["denominator"]) == (0, 1)
+
+
+def test_new_attempt_counter_separates_unrepeated_failures():
+    single = run(calls=[("a", READ)], attempts=[attempt("a", 404, 1)])
+    repeated = run(calls=[("b", READ)], attempts=[attempt("b", 404, 1), attempt("b", 404, 2)])
+    recovered = run(calls=[("c", READ)], attempts=[attempt("c", 503, 1), attempt("c", 200, 2)])
+    for item, expected in ((single, 0), (repeated, 1), (recovered, 1)):
+        assert indicators.retry_recovery([item])["calls_with_new_attempt"] == expected
+    both = indicators.retry_recovery([single, repeated, recovered])
+    assert (both["numerator"], both["denominator"], both["calls_with_new_attempt"]) == (1, 3, 2)
+
+
+@pytest.mark.parametrize(
+    ("status", "error", "success", "known"),
+    [
+        (399, False, False, True),
+        (400, True, False, True),
+        (299, False, True, True),
+        (300, False, False, True),
+        (None, False, False, False),
+    ],
+)
+def test_http_status_boundaries(status, error, success, known):
+    probe = attempt("c", status, 1)
+    assert (
+        indicators.is_error(probe),
+        indicators.is_success(probe),
+        indicators.has_outcome(probe),
+    ) == (error, success, known)
+
+
+def test_unobserved_invalid_values_and_zero_with_declared_calls():
+    experiment = {"tool_calls": [{}, {}]}
+    invalid = [
+        run(content={"parameters": {"unobserved_tool_calls": value}}, experiment=experiment)
+        for value in (True, -1, 1.5)
+    ]
+    result = indicators.unobserved_calls(invalid)
+    assert result["gaps"]["parametro_invalido"] == 3 and result["denominator"] == 0
+    zero = indicators.unobserved_calls(
+        [run(content={"parameters": {"unobserved_tool_calls": 0}}, experiment=experiment)]
+    )
+    assert zero["value"] == 0 and (zero["numerator"], zero["denominator"]) == (0, 2)
+    unit_minus = indicators.unobserved_calls(
+        [run(content={"parameters": {"unobserved_tool_calls": 0}}, experiment=experiment)] * 1
+        + [run(content={"parameters": {"unobserved_tool_calls": -1}}, experiment=experiment)]
+    )
+    assert unit_minus["gaps"]["parametro_invalido"] == 1
+
+
+def test_cli_rejects_non_utf8_and_malformed_structure(tmp_path, capsys):
+    binary = tmp_path / "bin.jsonl"
+    binary.write_bytes(b"\xff\xfe\x00\x80\n")
+    assert indicators.main([str(binary)]) == 1
+    malformed = tmp_path / "bad.jsonl"
+    line = run(calls=[("c", READ)], attempts=["texto"])
+    malformed.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    assert indicators.main([str(malformed)]) == 1
+    assert "Erro" in capsys.readouterr().err

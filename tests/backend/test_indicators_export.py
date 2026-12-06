@@ -135,12 +135,13 @@ def test_indicators_match_sql_for_real_runs(client, context, corpus, engine, tmp
         assert (block["numerator"], block["denominator"]) == (success, success + failure)
         assert block["gaps"]["chamadas_sem_tentativa_fisica"] == sql_count(conn, ~has_attempt())
         # 2. Erro por tentativa: >=400 ou interrompida / tentativas com desfecho.
-        errors = sql_count(conn, failed(attempts), table=attempts)
-        known = sql_count(conn, ~unknown(attempts), table=attempts)
+        mine = attempts.c.run_id.is_not(None)  # o export só traz tentativas atribuídas a run
+        errors = sql_count(conn, mine, failed(attempts), table=attempts)
+        known = sql_count(conn, mine, ~unknown(attempts), table=attempts)
         block = report["attempt_error"]
         assert (block["numerator"], block["denominator"]) == (errors, known)
         assert block["gaps"]["tentativas_sem_desfecho"] == sql_count(
-            conn, unknown(attempts), table=attempts
+            conn, mine, unknown(attempts), table=attempts
         )
         # 3. Retry: falha seguida, por início, de 2xx / chamadas com alguma falha.
         later = attempts.alias("later")
@@ -158,6 +159,17 @@ def test_indicators_match_sql_for_real_runs(client, context, corpus, engine, tmp
         )
         block = report["retry_recovery"]
         assert (block["numerator"], block["denominator"]) == (recovered, with_failure)
+        retried_alias = attempts.alias("retried")
+        retried = sql_count(
+            conn,
+            exists().where(
+                same_call(first_fail),
+                failed(first_fail),
+                same_call(retried_alias),
+                retried_alias.c.started_at > first_fail.c.started_at,
+            ),
+        )
+        assert block["calls_with_new_attempt"] == retried == 1
         # 4. Efeito confirmado nas escritas elegíveis.
         effect = phases.alias("effect")
         eff_attempt = attempts.alias("eff_attempt")
@@ -204,8 +216,11 @@ def test_indicators_match_sql_for_real_runs(client, context, corpus, engine, tmp
         closed = sum(by_status.get(s, 0) for s in ("succeeded", "failed", "timed_out"))
         assert (block["numerator"], block["denominator"]) == (closed, sum(by_status.values()))
         assert block["distribution"]["failed"] == by_status.get("failed", 0)
-        assert block["gaps"]["runs_na_fila_sem_inicio"] == sql_count(
-            conn, runs.c.status == "queued", runs.c.started_at.is_(None), table=runs
+        assert block["gaps"]["runs_ativos_sem_inicio"] == sql_count(
+            conn,
+            runs.c.status.in_(("queued", "running")),
+            runs.c.started_at.is_(None),
+            table=runs,
         )
         # 6. Iterações: chamadas lógicas por run encerrado.
         per_run = [

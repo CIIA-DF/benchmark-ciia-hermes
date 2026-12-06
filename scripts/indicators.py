@@ -153,18 +153,20 @@ def attempt_error(runs):
 
 
 def retry_recovery(runs):
-    failed_calls = recovered = unknown_calls = 0
+    failed_calls = recovered = unknown_calls = new_attempt = 0
     for run in runs:
         for _, attempts in logical_view(run)[0]:
             if not any(has_outcome(a) and is_error(a) for a in attempts):
                 continue
             failed_calls += 1
-            failed_before = False
+            failed_before = retried = False
             for attempt in attempts:  # já em ordem de início
+                retried = retried or failed_before
                 if is_success(attempt) and failed_before:
                     recovered += 1
                     break
                 failed_before = failed_before or (has_outcome(attempt) and is_error(attempt))
+            new_attempt += retried
             unknown_calls += any(not has_outcome(a) for a in attempts)
     return indicator(
         "fração de chamadas lógicas com falha",
@@ -172,6 +174,7 @@ def retry_recovery(runs):
         failed_calls,
         {"chamadas_com_tentativa_sem_desfecho": unknown_calls},
         "nenhuma chamada com tentativa falha",
+        calls_with_new_attempt=new_attempt,
     )
 
 
@@ -240,7 +243,7 @@ def finished_runs(runs):
         closed,
         started,
         {
-            "runs_na_fila_sem_inicio": not_started,
+            "runs_ativos_sem_inicio": not_started,
             "runs_encerrados_sem_inicio": finished_without_start,
             "runs_com_status_desconhecido": counts["outros"],
         },
@@ -350,8 +353,10 @@ def main(argv=None) -> int:
         with args.export.open(encoding="utf-8") as source:
             runs = load_runs(source)
         output = report(runs, args.by)
-    except (ExportError, OSError, KeyError, TypeError) as error:
+    except (ExportError, OSError, KeyError, TypeError, AttributeError, UnicodeDecodeError) as error:
         detail = error if isinstance(error, (ExportError, OSError)) else "estrutura inesperada"
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8")
         print(f"Erro: {detail}", file=sys.stderr)
         return 1
     if hasattr(sys.stdout, "reconfigure"):

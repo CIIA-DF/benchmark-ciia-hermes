@@ -6,8 +6,8 @@ Pasta dedicada ao site institucional, vitrine científica e leaderboard do **Ben
 
 ## 1. Estrutura de Arquivos
 
-- `index.html`: Landing page principal do projeto com visão executiva, formulação do problema, paridade estrita e estrutura das 6 equipes.
-- `resultados.html`: Painel oficial de resultados em produção (com estrutura de matriz pareada aguardando consolidação final dos dados experimentais), contendo as 14 configurações em avaliação, duelo metodológico local vs. nuvem e regras das 4 partes do protocolo.
+- `index.html`: Landing page principal do projeto com visão executiva, formulação do problema, paridade estrita, desafios e decisões críticas (ADRs 002–012), estrutura das 6 equipes e resumo da coleta preliminar.
+- `resultados.html`: Painel de resultados com os dados preliminares das Fases 1 e 2 e a matriz completa de 15 modelos (30 configurações pareadas: 12 open-weights via proxy OpenRouter + 3 high-end), filtros interativos e regras das 4 partes do protocolo.
 - `ciia_logo.png`: Logo oficial do Centro Integrado de Inteligência Artificial (CIIA), integrado no topo da navegação de ambas as páginas.
 
 ---
@@ -35,7 +35,7 @@ As páginas refletem fielmente as diretrizes do projeto definidas em [AGENTS.md]
 5. **Salvaguardas Institucionais & Transparência**:
    - Operação 100% sobre exportações manuais tratadas/sintéticas do SEI.
    - Zero conexão com o SEI real em produção.
-   - Conformidade com a LGPD e ausência total de dados fictícios ou falsos vencedores: o painel opera em modo de produção/espera até a homologação final dos testes.
+   - **Coleta Preliminar (06/12/2026 · commit `aff9039`)**: 84 runs registrados + 6 em `sem_registro.jsonl` sobre `DEV-001`, `DEV-004` e `DEV-010` (SQLite local + OpenRouter como proxy de modelos locais); bateria final de 60 tarefas e conjunto cego (`test_set_secret`) preservados fora do painel público.
 
 ---
 

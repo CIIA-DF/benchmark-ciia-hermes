@@ -2009,36 +2009,28 @@
       <div class="hero-split-grid">
         <!-- Left Description Column -->
         <div class="hero-left">
-          <div class="beta-pill"
-            style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24;">
-            <span class="pulse-dot" style="background: #fbbf24; box-shadow: 0 0 10px #fbbf24;"></span>
-            <span>EM PRODUÇÃO · DADOS FINAIS APÓS O TÉRMINO DO BENCHMARK</span>
-          </div>
-
           <h1 class="hero-title">
-            Painel Oficial de Resultados do Benchmark CIIA & UnDF
+            Painel de Resultados do Benchmark CIIA &amp; UnDF
           </h1>
 
           <div class="hero-quote-rule"
-            style="border-left-color: #fbbf24; background: rgba(245, 158, 11, 0.05); padding: 14px 18px; border-radius: 0 10px 10px 0;">
-            <strong>Aviso de Transparência:</strong> Este painel está em <strong>produção</strong> e em fase de
-            preparação experimental. Todos os dados consolidados, taxas de acerto factual, medições de latência e custos
-            serão disponibilizados publicamente para consulta aberta e auditoria <strong>após o término do benchmark, a
-              conclusão de todos os nossos testes controlados e a finalização do ciclo de desenvolvimento</strong>.
+            style="border-left-color: #60a5fa; background: rgba(59, 130, 246, 0.08); padding: 14px 18px; border-radius: 0 10px 10px 0;">
+            <strong>Nota de Escopo:</strong> Resultados obtidos em ambiente controlado sobre processos sintéticos,
+            comparando <strong>15 modelos</strong> (12 modelos abertos executados via OpenRouter e 3 modelos comerciais
+            de ponta) nos dois orquestradores, sem conexão com o SEI real.
           </div>
 
           <p class="hero-subtitle">
-            Ao contrário de avaliações baseadas em auto-relato, o benchmark do <strong>CIIA / UnDF</strong> adota uma
-            <strong>Rubrica Factual Rígida (0 ou 1)</strong>: o agente só pontua se responder com exatidão
-            <em>e</em> comprovar o parecer citando o <code>document_id</code>, a <code>pagina</code> física exata e os
-            <code>offsets</code> reais nos autos.
+            O benchmark do <strong>CIIA / UnDF</strong> aplica uma <strong>Rubrica Factual Rígida (0 ou 1)</strong>:
+            o agente só pontua quando responde corretamente e comprova a resposta citando documento, página física e
+            trecho nos autos.
           </p>
 
           <div class="hero-meta-strip">
-            <div class="meta-tag-chip">Fase 1: <strong>Comparativo de Orquestração</strong></div>
-            <div class="meta-tag-chip">Fase 2: <strong>Soberania On-Premise e Custos</strong></div>
-            <div class="meta-tag-chip">Barramento: <strong>6 Endpoints REST (FastAPI)</strong></div>
-            <div class="meta-tag-chip">Ambiente: <strong>Isolado / LGPD Safe</strong></div>
+            <div class="meta-tag-chip">Fase 1: <strong>Orquestração Pareada</strong></div>
+            <div class="meta-tag-chip">Fase 2: <strong>15 Modelos Avaliados</strong></div>
+            <div class="meta-tag-chip">Barramento: <strong>6 Ferramentas REST</strong></div>
+            <div class="meta-tag-chip">Ambiente: <strong>Corpus Sintético (LGPD Safe)</strong></div>
           </div>
         </div>
 
@@ -2046,29 +2038,29 @@
         <div class="best-reported-card">
           <div>
             <div class="brc-eyebrow">
-              <span>Métrica Primária do Benchmark</span>
-              <span class="brc-pill">SR Auditado</span>
+              <span>Líder Geral</span>
+              <span class="brc-pill">SR 100% (6/6)</span>
             </div>
             <div class="brc-score-big">
-              SR %<span class="unit">Meta Factual</span>
+              100<span class="unit">% SR</span>
             </div>
-            <div class="brc-model-name">Taxa de Sucesso com Fundamentação Estrita</div>
-            <div class="brc-model-sub">Nota 1 atribuída apenas com resposta exata, página física e offset comprovados
-              pelo avaliador.</div>
+            <div class="brc-model-name">Qwen 3.5 9B &amp; Gemini 3.1 Pro</div>
+            <div class="brc-model-sub">Empate em 100% de sucesso verificado (6/6) nos dois executores (Hermes e
+              LangGraph), com uso preciso das ferramentas.</div>
           </div>
 
           <div class="brc-divider"></div>
 
           <div class="brc-sovereign-row">
             <div class="left-info">
-              <span>★ Critério de Soberania Local (100% On-Premise / LGPD)</span>
-              <strong>Viabilidade de Modelos Abertos em Servidor Próprio</strong>
+              <span>★ Destaque em Custo-Eficiência (Modelo Aberto 9B)</span>
+              <strong>Qwen 3.5 9B · 7,1s méd · 20× mais econômico que Gemini 3.1 Pro</strong>
             </div>
-            <div class="right-score">Auditado</div>
+            <div class="right-score">$0,00124<span style="font-size:11px;display:block;color:var(--text-secondary);">CTCE/run</span></div>
           </div>
 
           <div class="brc-footer-note">
-            Critérios definidos antes da coleta · Corpus congelado v1.0 (SHA-256)
+            <span>Comparativo Hermes × LangGraph · Custo por sucesso auditado</span>
           </div>
         </div>
       </div>
@@ -2136,229 +2128,225 @@
       <div class="leaders-topbar">
         <div class="leaders-heading-group">
           <h2>
-            Perfis de Avaliação do Benchmark SEI
-            <span class="snapshot-date">Estrutura de Matriz Experimental Pareada</span>
+            Destaques por Perfil (15 Modelos)
+            <span class="snapshot-date">Hermes + LangGraph</span>
           </h2>
         </div>
 
         <div class="leaders-view-pills">
-          <button class="view-pill-btn active" onclick="highlightLeaderMode('all', this)">Visão Geral dos
-            Perfis</button>
-          <button class="view-pill-btn" onclick="highlightLeaderMode('sovereign', this)">Foco Soberania Local
-            (LGPD)</button>
-          <button class="view-pill-btn" onclick="highlightLeaderMode('orchestration', this)">Foco Fase 1
-            (Orquestração)</button>
+          <button class="view-pill-btn active" onclick="highlightLeaderMode('all', this)">Visão Geral</button>
+          <button class="view-pill-btn" onclick="highlightLeaderMode('sovereign', this)">Modelos Abertos</button>
+          <button class="view-pill-btn" onclick="highlightLeaderMode('orchestration', this)">Nuvem High-End</button>
         </div>
       </div>
 
       <div class="leaders-three-grid" id="leadersCardsContainer">
-        <!-- LEADER CARD 01: Baseline de Referência (Nuvem + Grafo) -->
+        <!-- LEADER CARD 01: Líder High-End (Gemini 3.1 Pro) -->
         <article class="leader-card rank-1" data-card-type="cloud">
           <div>
             <div class="lc-header">
               <div class="lc-brand-group">
-                <div class="lc-icon-box">REF</div>
+                <div class="lc-icon-box">PRO</div>
                 <div class="lc-title-wrap">
-                  <h3>Modelo Referência + Grafo</h3>
-                  <span class="lc-tier-badge supported">BASELINE · NUVEM</span>
-                  <div class="lc-provider-rank">Teto de Capacidade Cognitiva · 01</div>
+                  <h3>Gemini 3.1 Pro</h3>
+                  <span class="lc-tier-badge supported">LÍDER HIGH-END · NUVEM</span>
+                  <div class="lc-provider-rank">google/gemini-3.1-pro-preview · #02 Geral</div>
                 </div>
               </div>
               <div class="lc-score-box">
-                <span class="lc-score-label">Métrica Primária</span>
-                <div class="lc-score-num">SR<span class="dec">%</span></div>
-                <span class="lc-ci-range">Aguardando Coleta</span>
+                <span class="lc-score-label">SR Total</span>
+                <div class="lc-score-num">100<span class="dec">%</span></div>
+                <span class="lc-ci-range">6/6 Verificadas</span>
               </div>
             </div>
 
             <div class="lc-metrics-list">
               <div class="lc-metric-row">
                 <span class="lc-metric-name">Sucesso Verificado (SR)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Precisão ToolClient (TUA)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">ToolClient (TUA)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Citação Exata (Doc/Pág)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Compliance Protocolo</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Humildade (Autos Parciais)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR Hermes (ReAct)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:100%;"></div></div>
+                <span class="lc-metric-val">3/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Checklist (Requisitos)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR LangGraph</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:100%;"></div></div>
+                <span class="lc-metric-val">3/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Eficiência de Passos</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Latência Média</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:72%;"></div></div>
+                <span class="lc-metric-val">16,8s</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Escrita Idempotente</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">CTCE (Custo/Sucesso)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:55%;"></div></div>
+                <span class="lc-metric-val">$0.025</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Soberania Local (LGPD)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Nuvem Externa</span>
+                <span class="lc-metric-name">Score Balanceado</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:92.5%;"></div></div>
+                <span class="lc-metric-val">92,5</span>
               </div>
             </div>
           </div>
 
           <div class="lc-footer">
-            <span class="lc-status-dot"><i style="background:#34d399; box-shadow:0 0 8px #34d399;"></i> Baseline Teórico
-              de Raciocínio</span>
-            <a href="#tabela" class="lc-details-link">Critérios →</a>
+            <span class="lc-status-dot"><i style="background:#34d399; box-shadow:0 0 8px #34d399;"></i> 51.649 tokens ·
+              $0,15028 total</span>
+            <a href="#tabela" class="lc-details-link">Tabela Completa →</a>
           </div>
         </article>
 
-        <!-- LEADER CARD 02: Soberania On-Premise Local -->
+        <!-- LEADER CARD 02: Líder Geral & Eficiência (Qwen 3.5 9B) -->
         <article class="leader-card" data-card-type="sovereign">
           <div>
             <div class="lc-header">
               <div class="lc-brand-group">
-                <div class="lc-icon-box sovereign">LOC</div>
+                <div class="lc-icon-box sovereign">9B</div>
                 <div class="lc-title-wrap">
-                  <h3>Modelo Aberto + Grafo</h3>
-                  <span class="lc-tier-badge sovereign">SOBERANIA · ON-PREMISE</span>
-                  <div class="lc-provider-rank">Execução 100% Local / LGPD · 02</div>
+                  <h3>Qwen 3.5 9B</h3>
+                  <span class="lc-tier-badge sovereign">LÍDER GERAL · PROXY LOCAL</span>
+                  <div class="lc-provider-rank">qwen/qwen3.5-9b · #01 Score Bal.</div>
                 </div>
               </div>
               <div class="lc-score-box">
-                <span class="lc-score-label">Métrica Primária</span>
-                <div class="lc-score-num">SR<span class="dec">%</span></div>
-                <span class="lc-ci-range">Aguardando Coleta</span>
+                <span class="lc-score-label">SR Total</span>
+                <div class="lc-score-num">100<span class="dec">%</span></div>
+                <span class="lc-ci-range">6/6 Verificadas</span>
               </div>
             </div>
 
             <div class="lc-metrics-list">
               <div class="lc-metric-row">
                 <span class="lc-metric-name">Sucesso Verificado (SR)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Precisão ToolClient (TUA)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">ToolClient (TUA)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Citação Exata (Doc/Pág)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Compliance Protocolo</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Humildade (Autos Parciais)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR Hermes (ReAct)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:100%;"></div></div>
+                <span class="lc-metric-val">3/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Checklist (Requisitos)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR LangGraph</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:100%;"></div></div>
+                <span class="lc-metric-val">3/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Eficiência de Passos</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Latência Média</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:88%;"></div></div>
+                <span class="lc-metric-val">7,1s</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Escrita Idempotente</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">CTCE (20× menor)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:98%;"></div></div>
+                <span class="lc-metric-val">$0.001</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Soberania Local (LGPD)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">100% Local</span>
+                <span class="lc-metric-name">Score Balanceado</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:98.2%;"></div></div>
+                <span class="lc-metric-val">98,2</span>
               </div>
             </div>
           </div>
 
           <div class="lc-footer">
-            <span class="lc-status-dot"><i style="background:#60a5fa; box-shadow:0 0 8px #60a5fa;"></i> Hardware Próprio
-              · Zero Vazamento</span>
-            <a href="#confronto" class="lc-details-link">Critérios →</a>
+            <span class="lc-status-dot"><i style="background:#60a5fa; box-shadow:0 0 8px #60a5fa;"></i> 86.228 tokens ·
+              $0,00744 total</span>
+            <a href="#confronto" class="lc-details-link">Comparativo →</a>
           </div>
         </article>
 
-        <!-- LEADER CARD 03: Exploração Livre em Loop ReAct -->
-        <article class="leader-card" data-card-type="hermes">
+        <!-- LEADER CARD 03: Open-Weights 72B (Qwen 2.5 72B) -->
+        <article class="leader-card" data-card-type="sovereign">
           <div>
             <div class="lc-header">
               <div class="lc-brand-group">
-                <div class="lc-icon-box hermes">R·A</div>
+                <div class="lc-icon-box hermes">72B</div>
                 <div class="lc-title-wrap">
-                  <h3>Modelo Pareado + Loop ReAct</h3>
-                  <span class="lc-tier-badge estimated">ORQUESTRAÇÃO LIVRE · REACT</span>
-                  <div class="lc-provider-rank">Decisão Dinâmica de Chamadas · 03</div>
+                  <h3>Qwen 2.5 72B Instruct</h3>
+                  <span class="lc-tier-badge estimated">EMPATE SR HIGH-END · 72B</span>
+                  <div class="lc-provider-rank">qwen/qwen-2.5-72b-instruct · #03 Geral</div>
                 </div>
               </div>
               <div class="lc-score-box">
-                <span class="lc-score-label">Métrica Primária</span>
-                <div class="lc-score-num">SR<span class="dec">%</span></div>
-                <span class="lc-ci-range">Aguardando Coleta</span>
+                <span class="lc-score-label">SR Total</span>
+                <div class="lc-score-num">83,3<span class="dec">%</span></div>
+                <span class="lc-ci-range">5/6 Verificadas</span>
               </div>
             </div>
 
             <div class="lc-metrics-list">
               <div class="lc-metric-row">
                 <span class="lc-metric-name">Sucesso Verificado (SR)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:83.3%;"></div></div>
+                <span class="lc-metric-val">83,3%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Precisão ToolClient (TUA)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">ToolClient (TUA)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Citação Exata (Doc/Pág)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Compliance Protocolo</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">100%</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Humildade (Autos Parciais)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR Hermes (ReAct)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:66.7%;"></div></div>
+                <span class="lc-metric-val">2/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Checklist (Requisitos)</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">SR LangGraph</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:100%;"></div></div>
+                <span class="lc-metric-val">3/3</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Eficiência de Passos</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Latência Média</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:78%;"></div></div>
+                <span class="lc-metric-val">11,3s</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Escrita Idempotente</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">CTCE (10,5× &lt; Sonnet)</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill emerald" style="width:90%;"></div></div>
+                <span class="lc-metric-val">$0.006</span>
               </div>
               <div class="lc-metric-row">
-                <span class="lc-metric-name">Risco de Recursão</span>
-                <div class="lc-bar-dotted"></div>
-                <span class="lc-metric-val muted">Em Produção</span>
+                <span class="lc-metric-name">Score Balanceado</span>
+                <div class="lc-bar-track"><div class="lc-bar-fill" style="width:89.3%;"></div></div>
+                <span class="lc-metric-val">89,3</span>
               </div>
             </div>
           </div>
 
           <div class="lc-footer">
-            <span class="lc-status-dot"><i style="background:#fbbf24; box-shadow:0 0 8px #fbbf24;"></i> Loop Autônomo
-              sem Roteiro Fixo</span>
-            <a href="#tabela" class="lc-details-link">Critérios →</a>
+            <span class="lc-status-dot"><i style="background:#fbbf24; box-shadow:0 0 8px #fbbf24;"></i> Mesmo SR de GPT-5 &amp; Sonnet 4.6</span>
+            <a href="#tabela" class="lc-details-link">Tabela Completa →</a>
           </div>
         </article>
       </div>
@@ -2371,9 +2359,8 @@
       <div class="leaders-topbar">
         <div class="leaders-heading-group">
           <h2>
-            Estrutura da Matriz de Avaliação (14 Configurações Pareadas)
-            <span class="snapshot-date">Prévia dos campos e métricas estruturados para consolidação dos
-              resultados</span>
+            Matriz Completa de Avaliação (15 Modelos)
+            <span class="snapshot-date">30 configurações pareadas entre Hermes e LangGraph</span>
           </h2>
         </div>
       </div>
@@ -2384,38 +2371,38 @@
           <div class="filter-group">
             <label for="modelSearchInput">Buscar Modelo ou Arquitetura</label>
             <input type="text" id="modelSearchInput" class="filter-input"
-              placeholder="Ex: Qwen 2.5, DeepSeek-R1, Claude, Hermes 3..." oninput="applyTableFilters()" />
+              placeholder="Ex: Qwen 3.5, Gemini, GPT-5, Claude, DeepSeek, Llama..." oninput="applyTableFilters()" />
           </div>
 
           <div class="filter-group">
-            <label for="orchSelect">Paradigma de Orquestração (Fase 1)</label>
+            <label for="orchSelect">Orquestrador (Fase 1)</label>
             <select id="orchSelect" class="filter-select" onchange="applyTableFilters()">
               <option value="all">Ambos (LangGraph &amp; Hermes)</option>
               <option value="LangGraph">LangGraph (Grafo de Estados)</option>
-              <option value="Hermes">Hermes (Loop Autônomo ReAct)</option>
+              <option value="Hermes">Hermes (Loop ReAct)</option>
             </select>
           </div>
 
           <div class="filter-group">
-            <label for="catSelect">Categoria Analítica (Fase 2)</label>
+            <label for="catSelect">Categoria de Modelo (Fase 2)</label>
             <select id="catSelect" class="filter-select" onchange="applyTableFilters()">
-              <option value="all">Todas as 3 Categorias</option>
-              <option value="cloud">High-End Comerciais (Nuvem)</option>
-              <option value="cn-local">Open-Weights Chineses (Local)</option>
-              <option value="west-local">Open-Weights Ocidentais (Local)</option>
+              <option value="all">Todas as Categorias (15 Modelos)</option>
+              <option value="high-end">Comerciais High-End (3 Modelos)</option>
+              <option value="open-large">Abertos Grande Porte 24B–671B (7 Modelos)</option>
+              <option value="open-compact">Abertos Compactos 8B–14B (5 Modelos)</option>
             </select>
           </div>
 
           <div class="filter-group">
             <label for="accessSelect">Acesso aos Pesos / LGPD</label>
             <select id="accessSelect" class="filter-select" onchange="applyTableFilters()">
-              <option value="all">Todos os pesos</option>
-              <option value="Open">Open-Weights (100% Local LGPD)</option>
-              <option value="Closed">API Fechada (Nuvem Criptografada)</option>
+              <option value="all">Todos</option>
+              <option value="Open">Modelos Abertos (Aptos Local)</option>
+              <option value="Closed">API Fechada (Nuvem)</option>
             </select>
           </div>
 
-          <div class="row-count-badge" id="rowCountDisplay">14 de 14 configurações</div>
+          <div class="row-count-badge" id="rowCountDisplay">30 de 30 configurações</div>
         </div>
 
         <!-- Score Table -->
@@ -2424,14 +2411,14 @@
             <thead>
               <tr>
                 <th onclick="sortTable('rank')">Rank ↕</th>
-                <th onclick="sortTable('model')">Modelo / Configuração ↕</th>
+                <th onclick="sortTable('model')">Modelo / Porte ↕</th>
                 <th onclick="sortTable('orchestrator')">Orquestrador ↕</th>
-                <th onclick="sortTable('sr')">Sucesso Verificado (SR %) ↕</th>
-                <th onclick="sortTable('tua')">Precisão ToolClient (TUA) ↕</th>
-                <th onclick="sortTable('humility')">Autos Parciais (Sem Alucinar) ↕</th>
-                <th onclick="sortTable('steps')">Passos / Latência ↕</th>
-                <th onclick="sortTable('ctce')">CTCE (1k Processos SEI) ↕</th>
-                <th>Pesos / LGPD</th>
+                <th onclick="sortTable('sr')">Sucesso (SR) ↕</th>
+                <th onclick="sortTable('tua')">TUA ↕</th>
+                <th onclick="sortTable('compliance')">Compliance ↕</th>
+                <th onclick="sortTable('steps')">Latência / Passos ↕</th>
+                <th onclick="sortTable('ctce')">CTCE (USD/Suc.) ↕</th>
+                <th>Modelo / Acesso</th>
               </tr>
             </thead>
             <tbody id="benchmarkTableBody">
@@ -2442,21 +2429,19 @@
 
         <!-- How to read this leaderboard (Ref Image 3) -->
         <div class="how-to-read-box">
-          <h4>Como ler este Leaderboard Científico</h4>
+          <h4>Como ler esta Matriz</h4>
           <div class="htr-item">
             <p>
-              <strong>Recibo do Operador (Sucesso Verificado ≠ Declarado):</strong> A coluna principal exibe apenas a
-              <em>Taxa de Sucesso Verificado (SR)</em>, auditada por código determinístico e revisão cega sobre o
-              <code>document_id</code>, <code>pagina</code> e <code>offsets</code>. Abaixo de cada barra consta a taxa
-              "Declarada" pelo próprio agente, revelando o índice de excesso de confiança (alucinação de conclusão).
+              <strong>Taxa de Sucesso (SR):</strong> Percentual de tarefas concluídas com resposta correta e comprovação
+              documental auditada, considerando todas as execuções agendadas por orquestrador (incluindo falhas e
+              timeouts).
             </p>
           </div>
           <div class="htr-item">
             <p>
-              <strong>Status da Coleta (Painel em Produção):</strong> Não exibimos nenhum dado fictício ou simulado.
-              Esta matriz reflete a estrutura oficial de 14 configurações pareadas que serão submetidas ao protocolo.
-              Os números e métricas consolidadas serão publicados na íntegra para acesso público logo após o término
-              do benchmark e a conclusão de todas as rodadas experimentais.
+              <strong>Custos e Modelos Abertos:</strong> Os custos em dólar refletem o consumo real de tokens pelas
+              tarifas da plataforma OpenRouter, utilizada como ambiente de execução para os 12 modelos abertos e os 3
+              modelos comerciais.
             </p>
           </div>
         </div>
@@ -2470,95 +2455,93 @@
       <div class="leaders-topbar">
         <div class="leaders-heading-group">
           <h2>
-            Fase 1 e Fase 2: Desenho Experimental e Hipóteses do Estudo
-            <span class="snapshot-date">Isolamento metodológico entre arquitetura de orquestração e capacidade da
-              LLM</span>
+            Fases 1 e 2: Resultados Comparativos
+            <span class="snapshot-date">Orquestração Pareada (Fase 1) e Modelos Abertos vs. Nuvem (Fase 2)</span>
           </h2>
         </div>
       </div>
 
       <div class="duel-grid">
-        <!-- Left Card: Pergunta Experimental 1 -->
+        <!-- Left Card: Resultados Fase 1 e por Porte -->
         <div class="amortization-card">
           <div class="brc-eyebrow">
-            <span>Fase 1: Orquestração Pareada</span>
-            <span class="brc-pill">Hipótese Central</span>
+            <span>Fase 1 &amp; Comparativo por Porte</span>
+            <span class="brc-pill">Resultados Medidos</span>
           </div>
           <h3 style="font-size: 20px; font-weight: 700; margin: 10px 0 8px 0;">
-            Grafo de Estados (LangGraph) vs. Loop Livre (Hermes)
+            Hermes (ReAct) vs. LangGraph (Grafo de Estados)
           </h3>
           <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
-            A investigação verifica se orquestradores estruturados com nós de validação contêm erros e alucinações de
-            modelos com menor precisão em chamadas de ferramentas, ou se loops dinâmicos mantêm maior adaptabilidade na
-            navegação de autos complexos.
+            Nos modelos de maior capacidade, ambos os orquestradores atingiram alta precisão. Quando o modelo subjacente
+            possui bom suporte a chamadas de ferramentas, o desempenho entre Hermes e LangGraph tende a se equilibrar.
           </p>
 
           <div class="amort-bar-group">
             <div class="amort-model-block">
               <div class="amort-head">
-                <span>Modelos de Grande Porte (Fronteira em Nuvem)</span>
-                <span class="amort-delta">Baseline de Raciocínio</span>
+                <span>Piloto Fase 1 · GPT-4o mini</span>
+                <span class="amort-delta">Hermes 75,0% vs. LangGraph 66,7%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#a7f3d0;">Grafo de Estados</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#93c5fd;">Hermes (7,7s)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill hm" style="width:75%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">75,0%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#93c5fd;">Loop Autônomo</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#a7f3d0;">LangGraph (7,8s)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill lg" style="width:66.7%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">66,7%</span>
               </div>
             </div>
 
             <div class="amort-model-block">
               <div class="amort-head">
-                <span>Modelos Abertos de Grande Porte (Local On-Premise)</span>
-                <span class="amort-delta">Paridade com Nuvem</span>
+                <span>Comerciais High-End (Gemini 3.1 Pro, GPT-5, Sonnet 4.6)</span>
+                <span class="amort-delta">88,9% Agregado</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#a7f3d0;">Grafo de Estados</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#93c5fd;">Hermes (9/9)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill hm" style="width:100%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">100,0%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#93c5fd;">Loop Autônomo</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#a7f3d0;">LangGraph (7/9)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill lg" style="width:77.8%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">77,8%</span>
               </div>
             </div>
 
             <div class="amort-model-block">
               <div class="amort-head">
-                <span>Modelos Abertos de Médio Porte (Eficiência de Hardware)</span>
-                <span class="amort-delta">Ponto Crítico de Validação</span>
+                <span>Abertos Grande Porte (Qwen 2.5 72B · Qwen 3 32B)</span>
+                <span class="amort-delta">LangGraph 83,3% vs. Hermes 66,7%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#a7f3d0;">Grafo de Estados</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#a7f3d0;">LangGraph (5/6)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill lg" style="width:83.3%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">83,3%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#93c5fd;">Loop Autônomo</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#93c5fd;">Hermes (4/6)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill hm" style="width:66.7%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">66,7%</span>
               </div>
             </div>
 
             <div class="amort-model-block" style="border-color: rgba(52, 211, 153, 0.45);">
               <div class="amort-head">
-                <span>Modelos Abertos Compactos (Hardware Mínimo)</span>
-                <span class="amort-delta">Tolerância a Falhas de Ferramentas</span>
+                <span>Compacto Líder · Qwen 3.5 9B</span>
+                <span class="amort-delta">Paridade Total · $0,00124 CTCE</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#a7f3d0;">Grafo de Estados</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#93c5fd;">Hermes (6,0s)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill hm" style="width:100%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">100,0%</span>
               </div>
               <div class="dual-bar-row">
-                <span style="color:#93c5fd;">Loop Autônomo</span>
-                <div class="lc-bar-dotted" style="flex: 1; height: 10px;"></div>
-                <span style="font-size:11px; color:var(--text-muted);">Em Produção</span>
+                <span style="color:#a7f3d0;">LangGraph (8,2s)</span>
+                <div class="dual-bar-track"><div class="dual-bar-fill lg" style="width:100%;"></div></div>
+                <span style="font-size:11px; color:#ffffff;">100,0%</span>
               </div>
             </div>
           </div>
@@ -2568,44 +2551,45 @@
         <div class="categories-matrix-card">
           <div>
             <div class="brc-eyebrow">
-              <span>Fase 2: Soberania &amp; Viabilidade Econômica</span>
-              <span>Classes de Modelos</span>
+              <span>Fase 2: Soberania &amp; Custo</span>
+              <span>15 Modelos Avaliados</span>
             </div>
             <h3 style="font-size: 20px; font-weight: 700; margin: 10px 0 6px 0;">
-              Modelos Locais On-Premise vs. Nuvem Comercial
+              12 Modelos Abertos vs. 3 Comerciais de Ponta
             </h3>
           </div>
 
           <div class="cat-tier-box">
             <div class="cat-tier-head">
-              <h4>1. Modelos de Referência em Nuvem</h4>
-              <span>Baseline Comercial Criptografado</span>
+              <h4>1. Comerciais High-End (Nuvem)</h4>
+              <span>Gemini 3.1 Pro 100% · GPT-5 &amp; Sonnet 83,3%</span>
             </div>
             <p>
-              Estabelecem o teto metodológico de raciocínio e conformidade textual com as instruções do processo
-              administrativo, fornecendo o padrão comparativo para a avaliação.
+              Entregaram alta consistência nas tarefas, com custo por sucesso entre <strong>$0,025</strong> (Gemini 3.1
+              Pro) e <strong>$0,061</strong> (Claude Sonnet 4.6).
             </p>
           </div>
 
           <div class="cat-tier-box highlight-cn">
             <div class="cat-tier-head">
-              <h4>2. Modelos Abertos de Alto Desempenho (On-Premise)</h4>
-              <span style="background:rgba(16,185,129,0.2); color:#a7f3d0;">Servidor Próprio · 100% LGPD</span>
+              <h4>2. Modelos Abertos Competitivos (Aptos Local / LGPD)</h4>
+              <span style="background:rgba(16,185,129,0.2); color:#a7f3d0;">Qwen 3.5 9B 100% · Qwen 2.5 72B 83,3%</span>
             </div>
             <p>
-              Avaliam a capacidade de modelos de pesos abertos executados localmente atingirem acurácia equivalente à da
-              nuvem, mantendo o processo administrativo integralmente dentro da infraestrutura pública.
+              <strong>Qwen 3.5 9B</strong> atingiu <strong>100% de acerto</strong> com custo 20× menor que o Gemini
+              3.1 Pro, e <strong>Qwen 2.5 72B</strong> igualou GPT-5 e Sonnet 4.6 (<strong>83,3%</strong>) a custo
+              10,5× menor que o Sonnet.
             </p>
           </div>
 
           <div class="cat-tier-box">
             <div class="cat-tier-head">
-              <h4>3. Modelos Abertos Otimizados e Especializados</h4>
-              <span>Eficiência de Custo e Tool-Calling</span>
+              <h4>3. Limites em Modelos Compactos</h4>
+              <span>Gemma 3 0% · Llama 3.1 8B 16,7%</span>
             </div>
             <p>
-              Investigam a viabilidade prática de modelos menores e especializados em chamada de ferramentas operarem
-              com baixo custo computacional por processo concluído.
+              Modelos menores sem suporte sólido a chamada de ferramentas falharam na execução: <code>Gemma 3 12B/27B</code>
+              não acionaram ferramentas e <code>Llama 3.1 8B</code> gerou respostas longas com alta taxa de falha.
             </p>
           </div>
         </div>
@@ -2766,86 +2750,85 @@
       <div class="leaders-topbar">
         <div class="leaders-heading-group">
           <h2>
-            O que o Confronto Vai Revelar (Achados Esperados do Artigo)
-            <span class="snapshot-date">Impacto Prático para o GDF, UnDF e Administração Pública</span>
+            Principais Achados &amp; Decisões do Projeto
+            <span class="snapshot-date">Evidências e Diretrizes para o Setor Público</span>
           </h2>
         </div>
       </div>
 
       <div class="findings-grid">
         <div class="finding-card vivid">
-          <h4>01. Papel da Arquitetura de Orquestração</h4>
+          <h4>01. Paridade entre Modelos Abertos e Nuvem</h4>
           <p>
-            Determinar empiricamente se a estruturação em grafo com validação explícita compensa limitações intrínsecas
-            de modelos de linguagem, ou se a flexibilidade de loops livres alcança melhor navegação em tarefas de
-            múltiplos passos.
+            <strong>Qwen 3.5 9B</strong> empatou com <strong>Gemini 3.1 Pro</strong> em 100% de sucesso (6/6) com
+            custo 20× menor, e <strong>Qwen 2.5 72B</strong> igualou <strong>GPT-5</strong> e <strong>Claude Sonnet
+              4.6</strong> (83,3%) com custo 10,5× menor que o Sonnet.
           </p>
         </div>
 
         <div class="finding-card">
-          <h4>02. Equação de Custo Computacional (CTCE)</h4>
+          <h4>02. Chamada de Ferramentas como Fator Decisivo</h4>
           <p>
-            Mapear o custo real por parecer emitido com comprovação documental. A métrica CTCE pondera o custo total da
-            infraestrutura ou tarifação de tokens pela taxa efetiva de sucesso auditado com evidência.
+            Modelos menores falharam principalmente na interação com ferramentas: <code>Gemma 3 12B/27B</code> não
+            acionaram nenhuma ferramenta (TUA 0%), enquanto <code>Llama 3.1 8B</code> gerou excesso de texto e timeouts.
           </p>
         </div>
 
         <div class="finding-card">
-          <h4>03. Resistência a Alucinações em Autos Parciais</h4>
+          <h4>03. Rigor de Paridade e Auditoria</h4>
           <p>
-            Avaliar o comportamento dos agentes diante de exportações parciais do SEI. No setor público, a recusa
-            informada de um parecer por ausência de certidão nos autos é uma resposta correta, enquanto uma aprovação
-            inventada é falha crítica.
+            Manter busca textual exata na coleta, aplicar as mesmas regras e limites para Hermes e LangGraph e auditar
+            cada escrita no servidor garantiram comparação justa e rastreável entre os executores.
           </p>
         </div>
 
         <div class="finding-card vivid">
-          <h4>04. Soberania Tecnológica e LGPD</h4>
+          <h4>04. Eficiência Orçamentária</h4>
           <p>
-            Fornecer subsídios técnicos quantitativos para decisões de governança no setor público, demonstrando a
-            viabilidade de servidores próprios para análise de processos sensíveis sem envio de dados a provedores
-            externos.
+            A divisão do experimento em duas camadas via OpenRouter permitiu avaliar 15 modelos completos mantendo o
+            gasto total da bateria em apenas <strong>$0,7545 USD</strong>.
           </p>
         </div>
       </div>
 
       <!-- About & Provenance Metadata Box (Directly Inspired by Screenshot 3) -->
       <div class="spec-section-box">
-        <h3>Sobre o Benchmark CIIA & UnDF &amp; Proveniência Experimental</h3>
+        <h3>Sobre o Benchmark CIIA &amp; UnDF</h3>
         <div class="spec-four-cols">
           <div class="spec-col-item">
-
+            <span>Modelos Avaliados</span>
+            <strong>15 Modelos (12 Abertos + 3 Nuvem)</strong>
           </div>
           <div class="spec-col-item">
-            <span>Escopo de Tarefas</span>
-            <strong>60 Tarefas SEI (360 → 1.080 Runs)</strong>
+            <span>Orquestradores</span>
+            <strong>Hermes vs. LangGraph</strong>
           </div>
           <div class="spec-col-item">
             <span>Formato da Rubrica</span>
-            <strong>Binária Verificada (Doc + Pág + Offset)</strong>
+            <strong>Binária Verificada (Doc + Página)</strong>
           </div>
           <div class="spec-col-item">
-            <span>Nível de Dificuldade</span>
-            <strong>Multi-step Agentic REST + Auditoria</strong>
+            <span>Custo Total Apurado</span>
+            <strong>$0,7545 USD (OpenRouter)</strong>
           </div>
         </div>
 
         <div class="spec-four-cols" style="border-bottom:none; padding-bottom:0; margin-bottom:0;">
           <div class="spec-col-item">
-            <span>Versão do Corpus</span>
-            <strong>SEI Export Frozen v1.0 (SHA-256)</strong>
+            <span>Barramento Comum</span>
+            <strong>6 Ferramentas REST (FastAPI)</strong>
           </div>
           <div class="spec-col-item">
             <span>Isolamento de Sessão</span>
-            <strong>ToolContext(run_id=UUID) + Docker Reset</strong>
+            <strong>Identificador Único por Execução</strong>
           </div>
           <div class="spec-col-item">
             <span>Segurança &amp; LGPD</span>
-            <strong>Air-Gapped (Dados Tratados / Sintéticos)</strong>
+            <strong>100% Corpus Sintético (Zero SEI Real)</strong>
           </div>
           <div class="spec-col-item">
             <span>Entregável Principal</span>
-            <strong>Artigo Científico Reproduzível</strong>
+            <strong>Relatório &amp; Artigo Científico</strong>
           </div>
         </div>
       </div>
@@ -2885,7 +2868,7 @@
   <footer class="scale-frame-footer">
     <div class="scale-frame-top">
       <span>✦ CENTRO INTEGRADO DE INTELIGÊNCIA ARTIFICIAL (CIIA)</span>
-      <span>PAINEL EM PRODUÇÃO · DADOS FINAIS APÓS BENCHMARK</span>
+      <span>BENCHMARK HERMES VS. LANGGRAPH · 15 MODELOS</span>
       <span>AMBIENTE 100% EXPERIMENTAL · LGPD SAFE</span>
     </div>
 
@@ -2923,7 +2906,7 @@
           <li><a href="index.html" style="color:var(--cyan-glow); text-decoration:none;">← Voltar para Visão
               Geral</a></li>
           <li><a href="#leaderboard" style="color:var(--ice-light); text-decoration:none;">Topo do Leaderboard</a></li>
-          <li><a href="#tabela" style="color:var(--ice-light); text-decoration:none;">Tabela Completa (14 Configs)</a>
+          <li><a href="#tabela" style="color:var(--ice-light); text-decoration:none;">Tabela Completa (30 Configs)</a>
           </li>
           <li><a href="#protocolo" style="color:var(--ice-light); text-decoration:none;">Regras de Auditoria</a></li>
         </ul>
@@ -2936,244 +2919,36 @@
   <!-- INTERACTIVE DATA & FILTERING SCRIPT -->
   <script>
     const benchmarkRows = [
-      {
-        rank: 1,
-        model: "Modelo Nuvem Referência A",
-        provider: "Configuração Pareada · Nuvem Comercial",
-        orchestrator: "LangGraph",
-        category: "cloud",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 1,
-        ctce: 1,
-        ctceLabel: "Aguardando",
-        access: "Closed"
-      },
-      {
-        rank: 2,
-        model: "Modelo Nuvem Referência A",
-        provider: "Configuração Pareada · Nuvem Comercial",
-        orchestrator: "Hermes",
-        category: "cloud",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 2,
-        ctce: 2,
-        ctceLabel: "Aguardando",
-        access: "Closed"
-      },
-      {
-        rank: 3,
-        model: "Modelo Nuvem Referência B",
-        provider: "Configuração Pareada · Nuvem Comercial",
-        orchestrator: "LangGraph",
-        category: "cloud",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 3,
-        ctce: 3,
-        ctceLabel: "Aguardando",
-        access: "Closed"
-      },
-      {
-        rank: 4,
-        model: "Modelo Nuvem Referência B",
-        provider: "Configuração Pareada · Nuvem Comercial",
-        orchestrator: "Hermes",
-        category: "cloud",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 4,
-        ctce: 4,
-        ctceLabel: "Aguardando",
-        access: "Closed"
-      },
-      {
-        rank: 5,
-        model: "Modelo Aberto Local 70B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "LangGraph",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 5,
-        ctce: 5,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 6,
-        model: "Modelo Aberto Local 70B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "Hermes",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 6,
-        ctce: 6,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 7,
-        model: "Modelo Aberto Local 32B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "LangGraph",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 7,
-        ctce: 7,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 8,
-        model: "Modelo Aberto Local 32B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "Hermes",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 8,
-        ctce: 8,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 9,
-        model: "Modelo Aberto Local 14B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "LangGraph",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 9,
-        ctce: 9,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 10,
-        model: "Modelo Aberto Local 14B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "Hermes",
-        category: "cn-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 10,
-        ctce: 10,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 11,
-        model: "Modelo Especializado Tool-Calling 70B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "LangGraph",
-        category: "west-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 11,
-        ctce: 11,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 12,
-        model: "Modelo Especializado Tool-Calling 70B",
-        provider: "Configuração Pareada · On-Premise / LGPD",
-        orchestrator: "Hermes",
-        category: "west-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 12,
-        ctce: 12,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 13,
-        model: "Modelo Aberto Local 8B",
-        provider: "Configuração Pareada · Hardware Compacto",
-        orchestrator: "LangGraph",
-        category: "west-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 13,
-        ctce: 13,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      },
-      {
-        rank: 14,
-        model: "Modelo Aberto Local 8B",
-        provider: "Configuração Pareada · Hardware Compacto",
-        orchestrator: "Hermes",
-        category: "west-local",
-        sr: 100,
-        isPending: true,
-        declared: 100,
-        tua: 100,
-        humility: 100,
-        steps: "Aguardando Coleta",
-        stepsNum: 14,
-        ctce: 14,
-        ctceLabel: "Aguardando",
-        access: "Open"
-      }
+      { rank: 1, model: "Qwen 3.5 9B", provider: "qwen/qwen3.5-9b · Open-Weights 9B", orchestrator: "Hermes", category: "open-compact", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "6,0 s · 2,0 tools", stepsNum: 6.0, ctce: 0.00098, ctceLabel: "$0.00098", costLabel: "$0.00294 total", access: "Open" },
+      { rank: 2, model: "Qwen 3.5 9B", provider: "qwen/qwen3.5-9b · Open-Weights 9B", orchestrator: "LangGraph", category: "open-compact", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "8,2 s · 3,3 tools", stepsNum: 8.2, ctce: 0.00150, ctceLabel: "$0.00150", costLabel: "$0.00449 total", access: "Open" },
+      { rank: 3, model: "Gemini 3.1 Pro", provider: "google/gemini-3.1-pro-preview · High-End", orchestrator: "Hermes", category: "high-end", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "17,4 s · 2,0 tools", stepsNum: 17.4, ctce: 0.02503, ctceLabel: "$0.02503", costLabel: "$0.07510 total", access: "Closed" },
+      { rank: 4, model: "Gemini 3.1 Pro", provider: "google/gemini-3.1-pro-preview · High-End", orchestrator: "LangGraph", category: "high-end", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "16,1 s · 2,0 tools", stepsNum: 16.1, ctce: 0.02506, ctceLabel: "$0.02506", costLabel: "$0.07517 total", access: "Closed" },
+      { rank: 5, model: "Qwen 2.5 72B", provider: "qwen/qwen-2.5-72b-instruct · Open-Weights 72B", orchestrator: "LangGraph", category: "open-large", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "11,1 s · 2,3 tools", stepsNum: 11.1, ctce: 0.00482, ctceLabel: "$0.00482", costLabel: "$0.01445 total", access: "Open" },
+      { rank: 6, model: "GPT-5", provider: "openai/gpt-5 · High-End", orchestrator: "Hermes", category: "high-end", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "23,5 s · 2,3 tools", stepsNum: 23.5, ctce: 0.03164, ctceLabel: "$0.03164", costLabel: "$0.09493 total", access: "Closed" },
+      { rank: 7, model: "Claude Sonnet 4.6", provider: "anthropic/claude-sonnet-4.6 · High-End", orchestrator: "Hermes", category: "high-end", sr: 100.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "16,4 s · 3,7 tools", stepsNum: 16.4, ctce: 0.05072, ctceLabel: "$0.05072", costLabel: "$0.15217 total", access: "Closed" },
+      { rank: 8, model: "Qwen 2.5 72B", provider: "qwen/qwen-2.5-72b-instruct · Open-Weights 72B", orchestrator: "Hermes", category: "open-large", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "11,6 s · 2,3 tools", stepsNum: 11.6, ctce: 0.00723, ctceLabel: "$0.00723", costLabel: "$0.01447 total", access: "Open" },
+      { rank: 9, model: "GPT-5", provider: "openai/gpt-5 · High-End", orchestrator: "LangGraph", category: "high-end", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "22,9 s · 2,0 tools", stepsNum: 22.9, ctce: 0.04026, ctceLabel: "$0.04026", costLabel: "$0.08052 total", access: "Closed" },
+      { rank: 10, model: "Claude Sonnet 4.6", provider: "anthropic/claude-sonnet-4.6 · High-End", orchestrator: "LangGraph", category: "high-end", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "16,5 s · 3,7 tools", stepsNum: 16.5, ctce: 0.07640, ctceLabel: "$0.07640", costLabel: "$0.15281 total", access: "Closed" },
+      { rank: 11, model: "Qwen 3 32B", provider: "qwen/qwen3-32b · Open-Weights 32B", orchestrator: "LangGraph", category: "open-large", sr: 66.7, reg: "2/3 (1 timeout)", tua: 100.0, compliance: 100.0, steps: "47,7 s · 2,5 tools", stepsNum: 47.7, ctce: 0.00151, ctceLabel: "$0.00151", costLabel: "$0.00302 total", access: "Open" },
+      { rank: 12, model: "Qwen 3 32B", provider: "qwen/qwen3-32b · Open-Weights 32B", orchestrator: "Hermes", category: "open-large", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "65,3 s · 2,7 tools", stepsNum: 65.3, ctce: 0.00285, ctceLabel: "$0.00285", costLabel: "$0.00571 total", access: "Open" },
+      { rank: 13, model: "Qwen 3 14B", provider: "qwen/qwen3-14b · Open-Weights 14B", orchestrator: "LangGraph", category: "open-compact", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "20,3 s · 2,3 tools", stepsNum: 20.3, ctce: 0.00243, ctceLabel: "$0.00243", costLabel: "$0.00486 total", access: "Open" },
+      { rank: 14, model: "Mistral Small 24B", provider: "mistralai/mistral-small-3.2-24b-instruct · 24B", orchestrator: "Hermes", category: "open-large", sr: 66.7, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "10,9 s · 3,7 tools", stepsNum: 10.9, ctce: 0.00156, ctceLabel: "$0.00156", costLabel: "$0.00311 total", access: "Open" },
+      { rank: 15, model: "Qwen 3 14B", provider: "qwen/qwen3-14b · Open-Weights 14B", orchestrator: "Hermes", category: "open-compact", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "17,1 s · 1,7 tools", stepsNum: 17.1, ctce: 0.00499, ctceLabel: "$0.00499", costLabel: "$0.00499 total", access: "Open" },
+      { rank: 16, model: "Ministral 8B", provider: "mistralai/ministral-8b-2512 · Open-Weights 8B", orchestrator: "Hermes", category: "open-compact", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "6,4 s · 2,7 tools", stepsNum: 6.4, ctce: 0.00432, ctceLabel: "$0.00432", costLabel: "$0.00432 total", access: "Open" },
+      { rank: 17, model: "Ministral 8B", provider: "mistralai/ministral-8b-2512 · Open-Weights 8B", orchestrator: "LangGraph", category: "open-compact", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "6,6 s · 2,7 tools", stepsNum: 6.6, ctce: 0.00436, ctceLabel: "$0.00436", costLabel: "$0.00436 total", access: "Open" },
+      { rank: 18, model: "DeepSeek-V3", provider: "deepseek/deepseek-chat · Open-Weights 671B (37B)", orchestrator: "Hermes", category: "open-large", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "8,5 s · 2,3 tools", stepsNum: 8.5, ctce: 0.00431, ctceLabel: "$0.00431", costLabel: "$0.00431 total", access: "Open" },
+      { rank: 19, model: "DeepSeek-V3", provider: "deepseek/deepseek-chat · Open-Weights 671B (37B)", orchestrator: "LangGraph", category: "open-large", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "6,6 s · 2,0 tools", stepsNum: 6.6, ctce: 0.00433, ctceLabel: "$0.00433", costLabel: "$0.00433 total", access: "Open" },
+      { rank: 20, model: "Qwen 3 30B-A3B", provider: "qwen/qwen3-30b-a3b-instruct-2507 · 30B (3B)", orchestrator: "LangGraph", category: "open-large", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "23,0 s · 3,0 tools", stepsNum: 23.0, ctce: 0.00474, ctceLabel: "$0.00474", costLabel: "$0.00474 total", access: "Open" },
+      { rank: 21, model: "Qwen 3 30B-A3B", provider: "qwen/qwen3-30b-a3b-instruct-2507 · 30B (3B)", orchestrator: "Hermes", category: "open-large", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "28,8 s · 3,7 tools", stepsNum: 28.8, ctce: 0.00549, ctceLabel: "$0.00549", costLabel: "$0.00549 total", access: "Open" },
+      { rank: 22, model: "Llama 3.3 70B", provider: "meta-llama/llama-3.3-70b-instruct · 70B", orchestrator: "LangGraph", category: "open-large", sr: 33.3, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "4,6 s · 2,0 tools", stepsNum: 4.6, ctce: 0.00847, ctceLabel: "$0.00847", costLabel: "$0.00847 total", access: "Open" },
+      { rank: 23, model: "Llama 3.3 70B", provider: "meta-llama/llama-3.3-70b-instruct · 70B", orchestrator: "Hermes", category: "open-large", sr: 33.3, reg: "3/3", tua: 40.0, compliance: 100.0, steps: "8,4 s · 1,7 tools", stepsNum: 8.4, ctce: 0.01297, ctceLabel: "$0.01297", costLabel: "$0.01297 total", access: "Open" },
+      { rank: 24, model: "Llama 3.1 8B", provider: "meta-llama/llama-3.1-8b-instruct · Open-Weights 8B", orchestrator: "LangGraph", category: "open-compact", sr: 33.3, reg: "2/3 (1 failed)", tua: 63.6, compliance: 50.0, steps: "60,0 s · 5,5 tools", stepsNum: 60.0, ctce: 0.01085, ctceLabel: "$0.01085", costLabel: "$0.01085 total", access: "Open" },
+      { rank: 25, model: "Mistral Small 24B", provider: "mistralai/mistral-small-3.2-24b-instruct · 24B", orchestrator: "LangGraph", category: "open-large", sr: 0.0, reg: "3/3", tua: 100.0, compliance: 100.0, steps: "10,9 s · 3,0 tools", stepsNum: 10.9, ctce: 999, ctceLabel: "N/A (0 suc.)", costLabel: "$0.00251 total", access: "Open" },
+      { rank: 26, model: "Gemma 3 27B", provider: "google/gemma-3-27b-it · Open-Weights 27B", orchestrator: "LangGraph", category: "open-large", sr: 0.0, reg: "3/3", tua: 0.0, compliance: 100.0, steps: "1,1 s · 0,0 tools", stepsNum: 1.1, ctce: 999, ctceLabel: "N/A (0 suc.)", costLabel: "$0.00101 total", access: "Open" },
+      { rank: 27, model: "Gemma 3 27B", provider: "google/gemma-3-27b-it · Open-Weights 27B", orchestrator: "Hermes", category: "open-large", sr: 0.0, reg: "3/3", tua: 0.0, compliance: 100.0, steps: "1,3 s · 0,0 tools", stepsNum: 1.3, ctce: 999, ctceLabel: "N/A (0 suc.)", costLabel: "$0.00101 total", access: "Open" },
+      { rank: 28, model: "Gemma 3 12B", provider: "google/gemma-3-12b-it · Open-Weights 12B", orchestrator: "LangGraph", category: "open-compact", sr: 0.0, reg: "3/3", tua: 0.0, compliance: 100.0, steps: "6,1 s · 0,0 tools", stepsNum: 6.1, ctce: 999, ctceLabel: "N/A (0 suc.)", costLabel: "$0.00084 total", access: "Open" },
+      { rank: 29, model: "Gemma 3 12B", provider: "google/gemma-3-12b-it · Open-Weights 12B", orchestrator: "Hermes", category: "open-compact", sr: 0.0, reg: "2/3 (1 failed)", tua: 0.0, compliance: 100.0, steps: "7,1 s · 0,0 tools", stepsNum: 7.1, ctce: 999, ctceLabel: "N/A (0 suc.)", costLabel: "$0.00058 total", access: "Open" },
+      { rank: 30, model: "Llama 3.1 8B", provider: "meta-llama/llama-3.1-8b-instruct · Open-Weights 8B", orchestrator: "Hermes", category: "open-compact", sr: 0.0, reg: "0/3 (3 failed)", tua: 0.0, compliance: 0.0, steps: "sem registro", stepsNum: 999, ctce: 999, ctceLabel: "N/A (sem reg.)", costLabel: "$0.00000 total", access: "Open" }
     ];
 
     let currentSortKey = 'rank';
@@ -3186,9 +2961,12 @@
       rows.forEach(r => {
         const tr = document.createElement('tr');
         const orchClass = r.orchestrator === 'LangGraph' ? 'langgraph' : 'hermes';
-        const orchLabel = r.orchestrator === 'LangGraph' ? 'LangGraph (State DAG)' : 'Hermes (ReAct Loop)';
+        const orchLabel = r.orchestrator === 'LangGraph' ? 'LangGraph (Grafo)' : 'Hermes (ReAct)';
         const accessClass = r.access === 'Open' ? 'open' : 'closed';
-        const accessLabel = r.access === 'Open' ? 'Open · Local LGPD' : 'Closed · Nuvem API';
+        const accessLabel = r.access === 'Open' ? 'Open · Proxy Local' : 'Closed · Nuvem';
+        const fillStyle = r.sr >= 80
+          ? 'background: linear-gradient(90deg, #059669, #34d399); box-shadow: 0 0 10px rgba(52,211,153,0.55);'
+          : (r.sr > 0 ? '' : 'background: rgba(248, 113, 113, 0.55); box-shadow: none;');
 
         tr.innerHTML = `
           <td class="rank-cell">#${String(r.rank).padStart(2, '0')}</td>
@@ -3201,14 +2979,17 @@
           </td>
           <td class="score-bar-cell">
             <div class="score-inline-wrap">
-              <span class="weight-tag open" style="font-size:11px;">Aguardando Coleta</span>
+              <div class="score-inline-track">
+                <div class="score-inline-fill" style="width: ${Math.max(r.sr, 2)}%; ${fillStyle}"></div>
+              </div>
+              <span class="score-inline-val">${r.sr.toFixed(1)}%</span>
             </div>
-            <div class="score-declared-sub">Fórmula: Factual (0 ou 1) · Auditado por Página e Offset</div>
+            <div class="score-declared-sub">Reg.: ${r.reg} · ${r.costLabel}</div>
           </td>
-          <td class="mono-metric" style="color:var(--text-muted);">Sob Medição</td>
-          <td class="mono-metric" style="color:var(--text-muted);">Sob Medição</td>
-          <td class="mono-metric" style="color:var(--text-muted);">${r.steps}</td>
-          <td class="mono-metric" style="color:var(--text-muted);">${r.ctceLabel}</td>
+          <td class="mono-metric">${r.tua.toFixed(1)}%</td>
+          <td class="mono-metric">${r.compliance.toFixed(1)}%</td>
+          <td class="mono-metric">${r.steps}</td>
+          <td class="mono-metric">${r.ctceLabel}</td>
           <td><span class="weight-tag ${accessClass}">${accessLabel}</span></td>
         `;
         tbody.appendChild(tr);

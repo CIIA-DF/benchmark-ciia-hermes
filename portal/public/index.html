@@ -2117,7 +2117,8 @@
         <li><a href="#equipes">1. Equipes</a></li>
         <li><a href="#problema">2. O Problema</a></li>
         <li><a href="#paridade">3. Paridade Estrita</a></li>
-        <li><a href="#telemetria">4. Telemetria</a></li>
+        <li><a href="#decisoes">4. Decisões</a></li>
+        <li><a href="#telemetria">5. Resultados</a></li>
       </ul>
       <div class="nav-actions">
         <a href="/team" class="btn-lumine-ghost desktop-only" style="padding: 8px 18px; font-size: 12.5px; border-radius: 999px;">Docs das Equipes</a>
@@ -2146,8 +2147,12 @@
             <span>3. Paridade Estrita</span>
             <span style="opacity: 0.6; font-size: 12px;">→</span>
           </a>
+          <a href="#decisoes" class="mobile-nav-link" onclick="closeMobileMenu()">
+            <span>4. Decisões &amp; Desafios</span>
+            <span style="opacity: 0.6; font-size: 12px;">→</span>
+          </a>
           <a href="#telemetria" class="mobile-nav-link" onclick="closeMobileMenu()">
-            <span>4. Telemetria do Harness</span>
+            <span>5. Resultados &amp; Telemetria</span>
             <span style="opacity: 0.6; font-size: 12px;">→</span>
           </a>
         </div>
@@ -2422,7 +2427,7 @@
           <div class="venn-stage">
             <div class="venn-circle left">
               <div class="venn-label">MICRO (Modelo LLM):</div>
-              <div class="venn-sub">Capacidade intrínseca de raciocínio: Qwen 2.5, Llama 3.1, GPT-4o ou Claude 3.5.
+              <div class="venn-sub">12 modelos abertos (Qwen, Llama, Mistral, Gemma, DeepSeek) e 3 comerciais de ponta.
               </div>
             </div>
 
@@ -2440,7 +2445,7 @@
 
           <div class="slide-meta-bar">
             <span>CORPUS FIXO · 6 ENDPOINTS REST</span>
-            <span>360 → 1.080 EXECUÇÕES</span>
+            <span>15 MODELOS · 2 ORQUESTRADORES</span>
           </div>
         </div>
 
@@ -2507,16 +2512,16 @@
             <ul class="hud-bullet-list">
               <li>
                 <strong>Comparação de Orquestradores (Hermes vs. LangGraph):</strong> Sob o mesmo modelo, mesmas
-                ferramentas REST e mesmo corpus documental, como o loop ReAct dinâmico do Hermes se compara ao grafo
-                determinístico de estados do LangGraph?
+                ferramentas REST e mesmo corpus documental, como o loop ReAct do Hermes se compara ao grafo de estados
+                do LangGraph?
               </li>
               <li>
-                <strong>Escopo Controlado:</strong> 60 tarefas × 2 executores × 3 repetições = <strong>360 execuções
-                  controladas</strong>.
+                <strong>Escopo Avaliado:</strong> Piloto com <strong>GPT-4o mini</strong> e pareamento completo nos
+                <strong>15 modelos</strong> sob regras idênticas.
               </li>
               <li>
-                <strong>Métricas Primárias:</strong> Taxa de Sucesso com Fundamentação (citação de doc/página física),
-                Precisão no uso de Ferramentas (TUA), Latência e Passos.
+                <strong>Métricas Primárias:</strong> Sucesso Verificado (SR), precisão de ferramentas (TUA), latência e
+                passos.
               </li>
             </ul>
           </div>
@@ -2530,18 +2535,17 @@
             </div>
             <ul class="hud-bullet-list">
               <li>
-                <strong>Modelos de Ponta vs. Modelos Locais (LGPD):</strong> É viável para governos locais (como o GDF)
-                rodar modelos abertos/locais (<strong>Qwen 2.5, Llama 3.1</strong>) em servidores próprios para proteger
-                processos?
+                <strong>Modelos Abertos vs. Nuvem (LGPD):</strong> Avaliamos <strong>12 modelos abertos</strong> (Qwen
+                3.5/3/2.5, Llama 3.3/3.1, Mistral, Gemma, DeepSeek) frente a modelos comerciais de ponta.
               </li>
               <li>
-                <strong>Fronteira Comercial:</strong> Ou a perda de acurácia em relação a APIs comerciais de nuvem
-                (<strong>GPT-4o, Claude 3.5</strong>) ainda é proibitiva?
+                <strong>Fronteira Comercial:</strong> Confronto direto com <strong>Gemini 3.1 Pro, GPT-5 e Claude
+                  Sonnet 4.6</strong> em acurácia e custo.
               </li>
               <li>
-                <strong>Escopo &amp; Métrica:</strong> 360 execuções × 3 classes de modelos = <strong>1.080
-                  execuções</strong> avaliando <strong>Custo por Tarefa Concluída (CTCE)</strong> vs. degradação de
-                acurácia.
+                <strong>Resultado-Chave:</strong> <strong>Qwen 3.5 9B</strong> empatou em 100% de acerto com custo 20×
+                menor (<strong>CTCE $0,00124</strong>), e <strong>Qwen 2.5 72B</strong> igualou GPT-5 e Sonnet 4.6
+                (83,3%).
               </li>
             </ul>
           </div>
@@ -2647,43 +2651,165 @@
       <!-- 6 Endpoints HTTP Pedestals (Ref Image 4 Top Data Center Pedestals) -->
       <div class="pedestals-strip">
         <div class="pedestal-node">
-          <div class="pedestal-type">LEITURA · DISPONÍVEL</div>
+          <div class="pedestal-type">LEITURA · IMPLEMENTADA</div>
           <div class="pedestal-name">consultar_processo</div>
         </div>
         <div class="pedestal-node">
-          <div class="pedestal-type">LEITURA · DISPONÍVEL</div>
+          <div class="pedestal-type">LEITURA · IMPLEMENTADA</div>
           <div class="pedestal-name">buscar_documentos</div>
         </div>
         <div class="pedestal-node">
-          <div class="pedestal-type">LEITURA · DISPONÍVEL</div>
+          <div class="pedestal-type">LEITURA · IMPLEMENTADA</div>
           <div class="pedestal-name">ler_documento</div>
         </div>
         <div class="pedestal-node">
-          <div class="pedestal-type">CONTRATO · HTTP 501</div>
+          <div class="pedestal-type">CHECKLIST · IMPLEMENTADA</div>
           <div class="pedestal-name">consultar_requisitos</div>
         </div>
         <div class="pedestal-node">
-          <div class="pedestal-type write">ESCRITA · CONTRATO</div>
+          <div class="pedestal-type write">ESCRITA · IDEMPOTENTE</div>
           <div class="pedestal-name">registrar_pendencia</div>
         </div>
         <div class="pedestal-node">
-          <div class="pedestal-type write">ESCRITA · CONTRATO</div>
+          <div class="pedestal-type write">ESCRITA · IDEMPOTENTE</div>
           <div class="pedestal-name">salvar_minuta</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 04: TELEMETRIA & EXECUÇÕES CONTROLADAS DO HARNESS (Cobalt & Obsidian HUD Showcase) -->
+  <!-- SECTION 04: DESAFIOS E DECISÕES DIFÍCEIS DE ARQUITETURA & METODOLOGIA -->
+  <section id="decisoes" class="section-wrap">
+    <div class="container">
+      <div class="stepped-pills-banner">
+        <span class="section-eyebrow" style="margin-bottom: 8px;">4. Do Desenho à Execução</span>
+        <h2 class="section-title" style="margin-bottom: 6px;">Desafios &amp; Decisões do Projeto</h2>
+        <p style="color: var(--ice-blue); font-size: 14px; max-width: 680px;">
+          Principais escolhas metodológicas e de engenharia tomadas ao longo do projeto para garantir paridade justa, rastreabilidade e viabilidade de custos.
+        </p>
+      </div>
+
+      <div class="cobalt-bento-grid">
+        <article class="bento-team-card cobalt-vivid">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 01</span>
+              <span class="bento-team-num">METODOLOGIA</span>
+            </div>
+            <h3 class="bento-team-title">Benchmark em Duas Camadas</h3>
+            <p class="bento-team-desc">
+              Sem GPU local dedicada e com orçamento enxuto de API, dividimos a avaliação em duas camadas via OpenRouter: primeiro comparamos os orquestradores (Hermes vs. LangGraph) sob o mesmo modelo; depois comparamos 15 modelos sob condições idênticas.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">OpenRouter</span>
+            <span class="bento-chip">Controle de Custos</span>
+            <span class="bento-chip">2 Camadas</span>
+          </div>
+        </article>
+
+        <article class="bento-team-card obsidian-dark">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 02</span>
+              <span class="bento-team-num">PARIDADE</span>
+            </div>
+            <h3 class="bento-team-title">Equivalência entre Executores</h3>
+            <p class="bento-team-desc">
+              Para não enviesar o confronto, os dois agentes receberam exatamente o mesmo prompt, as mesmas 6 ferramentas e os mesmos tetos de chamadas. Recursos extras do LangGraph fora do padrão comum ficaram fora da comparação.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">Sem Roteiro Fixo</span>
+            <span class="bento-chip">Mesmas Ferramentas</span>
+            <span class="bento-chip">Regras Iguais</span>
+          </div>
+        </article>
+
+        <article class="bento-team-card obsidian-dark">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 03</span>
+              <span class="bento-team-num">RECUPERAÇÃO</span>
+            </div>
+            <h3 class="bento-team-title">Busca Textual Exata na Coleta</h3>
+            <p class="bento-team-desc">
+              Mantivemos a busca por texto exato durante a bateria comparativa para não alterar o catálogo de ferramentas em andamento, integrando a saída do parser de documentos de forma desacoplada e sinalizando exportações parciais.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">Catálogo Estável</span>
+            <span class="bento-chip">Parser SEI</span>
+            <span class="bento-chip">Transparência</span>
+          </div>
+        </article>
+
+        <article class="bento-team-card cobalt-vivid">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 04</span>
+              <span class="bento-team-num">AUDITORIA</span>
+            </div>
+            <h3 class="bento-team-title">Auditoria &amp; Idempotência</h3>
+            <p class="bento-team-desc">
+              Cada chamada às ferramentas recebe identificador único, registro de tentativas — mesmo em falhas ou timeouts — e validação no servidor para garantir que o sucesso declarado pelo agente corresponda ao que foi de fato gravado.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">Idempotência</span>
+            <span class="bento-chip">Rastreabilidade</span>
+            <span class="bento-chip">Sucesso Verificado</span>
+          </div>
+        </article>
+
+        <article class="bento-team-card cobalt-vivid">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 05</span>
+              <span class="bento-team-num">LGPD &amp; RIGOR</span>
+            </div>
+            <h3 class="bento-team-title">Dados Sintéticos &amp; Teste Cego</h3>
+            <p class="bento-team-desc">
+              Para proteger dados reais do SEI e evitar ajuste artificial de prompts, o ambiente utiliza apenas processos sintéticos, mantém tarefas reservadas fora do código público e congela versões antes de cada bateria oficial.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">Zero Dados Reais</span>
+            <span class="bento-chip">Conjunto Cego</span>
+            <span class="bento-chip">LGPD Safe</span>
+          </div>
+        </article>
+
+        <article class="bento-team-card obsidian-dark">
+          <div>
+            <div class="bento-card-head">
+              <span class="bento-team-num">DECISÃO 06</span>
+              <span class="bento-team-num">OPERAÇÃO</span>
+            </div>
+            <h3 class="bento-team-title">Integração &amp; Coleta em Lote</h3>
+            <p class="bento-team-desc">
+              Adotamos integração manual revisada entre as equipes, validamos compatibilidade com PostgreSQL na CI e ajustamos o orquestrador em lote para aguardar o encerramento completo de cada rodada antes da coleta.
+            </p>
+          </div>
+          <div class="bento-chip-row">
+            <span class="bento-chip">Revisão Contínua</span>
+            <span class="bento-chip">PostgreSQL CI</span>
+            <span class="bento-chip">Coleta Confiável</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 05: TELEMETRIA & RESULTADOS DO HARNESS -->
   <section id="telemetria" class="section-wrap">
     <div class="container">
       <div style="text-align: center; margin-bottom: 26px;">
-        <span class="section-eyebrow" style="justify-content: center;">4. Telemetria &amp; Execuções Controladas</span>
-        <h2 class="section-title" style="margin-top: 6px;">Amostra de Execução do Harness (runner.py)</h2>
+        <span class="section-eyebrow" style="justify-content: center;">5. Resultados &amp; Telemetria</span>
+        <h2 class="section-title" style="margin-top: 6px;">Visão Geral dos Resultados (15 Modelos)</h2>
         <p
           style="color: var(--text-secondary); font-size: 14.5px; max-width: 680px; margin: 8px auto 0; line-height: 1.6;">
-          Estrutura dos registros de telemetria produzidos pelo harness determinístico. Auditoria cega de evidências com
-          validação de <code>document_id</code>, página física e offsets antes da consolidação de resultados.
+          Resumo consolidado das execuções em ambiente controlado comparando Hermes e LangGraph em 12 modelos abertos e 3 modelos comerciais de ponta.
         </p>
       </div>
 
@@ -2691,29 +2817,27 @@
         <!-- Top 4 KPI / Architecture Cards -->
         <div class="telemetry-kpi-strip">
           <div class="telemetry-kpi-card vivid">
-            <span class="telemetry-kpi-tag">Fase 1 · Orquestração</span>
-            <div class="telemetry-kpi-val">360 Execuções</div>
-            <div class="telemetry-kpi-sub">60 tarefas × 2 agentes × 3 repetições pareadas sob o mesmo modelo.</div>
+            <span class="telemetry-kpi-tag">Matriz de Modelos</span>
+            <div class="telemetry-kpi-val">15 Modelos</div>
+            <div class="telemetry-kpi-sub">12 modelos abertos (8B–671B) e 3 modelos comerciais de ponta.</div>
           </div>
 
           <div class="telemetry-kpi-card">
-            <span class="telemetry-kpi-tag">Fase 2 · Soberania LGPD</span>
-            <div class="telemetry-kpi-val">1.080 Execuções</div>
-            <div class="telemetry-kpi-sub">Modelos abertos locais (Qwen/Llama) vs. fronteira comercial em nuvem.</div>
+            <span class="telemetry-kpi-tag">Líderes em Sucesso (100%)</span>
+            <div class="telemetry-kpi-val">Qwen 3.5 9B &amp; Gemini 3.1</div>
+            <div class="telemetry-kpi-sub">6/6 acertos verificados; Qwen 3.5 9B com custo de <strong>$0,00124</strong> por sucesso.</div>
           </div>
 
           <div class="telemetry-kpi-card">
-            <span class="telemetry-kpi-tag">Isolamento de Sessão</span>
-            <div class="telemetry-kpi-val">UUID por Run</div>
-            <div class="telemetry-kpi-sub">Cada chamada exige <code>ToolContext</code> isolado sem vazamento de estado.
-            </div>
+            <span class="telemetry-kpi-tag">Destaque Grande Porte</span>
+            <div class="telemetry-kpi-val">Qwen 2.5 72B (83,3%)</div>
+            <div class="telemetry-kpi-sub">Igualou GPT-5 e Claude Sonnet 4.6 em taxa de acerto com custo 10,5× menor que o Sonnet.</div>
           </div>
 
           <div class="telemetry-kpi-card">
-            <span class="telemetry-kpi-tag">Salvaguarda SEI</span>
-            <div class="telemetry-kpi-val">100% Air-Gapped</div>
-            <div class="telemetry-kpi-sub">Zero conexão com o SEI real; corpus estático auditável com hash SHA-256.
-            </div>
+            <span class="telemetry-kpi-tag">Custo Total Apurado</span>
+            <div class="telemetry-kpi-val">$0,7545 USD</div>
+            <div class="telemetry-kpi-sub">Investimento total na bateria de 15 modelos via OpenRouter.</div>
           </div>
         </div>
 
@@ -2728,15 +2852,15 @@
             <div class="telemetry-console-title-group">
               <div class="telemetry-console-eyebrow">
                 <span class="live-dot"></span>
-                <span>HARNESS DETERMINÍSTICO · EVALUATION/TASKS.JSON → EXPERIMENTRUN</span>
+                <span>HARNESS DE AVALIAÇÃO · EXECUÇÕES REAIS AUDITADAS</span>
               </div>
-              <div class="telemetry-console-title">Rastreabilidade de Chamadas &amp; Auditoria de Evidências</div>
+              <div class="telemetry-console-title">Amostra de Execuções &amp; Auditoria de Evidências</div>
             </div>
 
             <div class="dash-filter-tabs">
               <button class="dash-tab active" onclick="filterRuns('all', this)">Todas as Fases</button>
-              <button class="dash-tab" onclick="filterRuns('fase1', this)">Fase 1 (Orquestração)</button>
-              <button class="dash-tab" onclick="filterRuns('fase2', this)">Fase 2 (Soberania LLM)</button>
+              <button class="dash-tab" onclick="filterRuns('fase1', this)">Fase 1 (Piloto)</button>
+              <button class="dash-tab" onclick="filterRuns('fase2', this)">Fase 2 (15 Modelos)</button>
             </div>
           </div>
 
@@ -2745,26 +2869,26 @@
             <div class="telemetry-run-row" data-phase="fase1">
               <div>
                 <span class="tr-col-label">Run ID (UUID)</span>
-                <div class="tr-uuid">#run-8f92a1</div>
-                <span class="tr-phase-tag">FASE 1 · PAREADO</span>
+                <div class="tr-uuid">#654df0f8</div>
+                <span class="tr-phase-tag">FASE 1 · PILOTO</span>
               </div>
               <div>
                 <span class="tr-col-label">Executor / Agente</span>
                 <span class="badge-agent">Hermes (Loop ReAct)</span>
               </div>
               <div>
-                <span class="tr-col-label">Classe de Modelo</span>
-                <div class="tr-model-name">Modelo Fixo Pareado</div>
+                <span class="tr-col-label">Modelo</span>
+                <div class="tr-model-name">openai/gpt-4o-mini</div>
               </div>
               <div>
-                <span class="tr-col-label">Endpoint ToolClient</span>
+                <span class="tr-col-label">Tool Principal</span>
                 <span class="tr-tool-chip">ler_documento()</span>
               </div>
               <div>
                 <span class="tr-col-label">Evidência Documental Auditada</span>
                 <div class="tr-evidence-box">
-                  PROC-DEMO-001 · doc_id: 101
-                  <span>Página Física 1 · Offset [0:140]</span>
+                  PROC-DEMO-001 · DOC-DEMO-001
+                  <span>Páginas 1 e 2 · 3 chamadas · 7,7s</span>
                 </div>
               </div>
               <div>
@@ -2776,26 +2900,26 @@
             <div class="telemetry-run-row" data-phase="fase1">
               <div>
                 <span class="tr-col-label">Run ID (UUID)</span>
-                <div class="tr-uuid">#run-3c41e9</div>
-                <span class="tr-phase-tag">FASE 1 · PAREADO</span>
+                <div class="tr-uuid">#091e4c5d</div>
+                <span class="tr-phase-tag">FASE 1 · PILOTO</span>
               </div>
               <div>
                 <span class="tr-col-label">Executor / Agente</span>
                 <span class="badge-agent langgraph">LangGraph (State DAG)</span>
               </div>
               <div>
-                <span class="tr-col-label">Classe de Modelo</span>
-                <div class="tr-model-name">Modelo Fixo Pareado</div>
+                <span class="tr-col-label">Modelo</span>
+                <div class="tr-model-name">openai/gpt-4o-mini</div>
               </div>
               <div>
-                <span class="tr-col-label">Endpoint ToolClient</span>
-                <span class="tr-tool-chip">consultar_processo()</span>
+                <span class="tr-col-label">Tool Principal</span>
+                <span class="tr-tool-chip">buscar_documentos()</span>
               </div>
               <div>
                 <span class="tr-col-label">Evidência Documental Auditada</span>
                 <div class="tr-evidence-box">
-                  PROC-DEMO-001 · Metadados do Processo
-                  <span>Catálogo de Documentos Conferido</span>
+                  PROC-DEMO-001 · Rubrica Binária
+                  <span>2 chamadas · 5,1s · $0,00062</span>
                 </div>
               </div>
               <div>
@@ -2807,70 +2931,69 @@
             <div class="telemetry-run-row" data-phase="fase2">
               <div>
                 <span class="tr-col-label">Run ID (UUID)</span>
-                <div class="tr-uuid">#run-7d19b4</div>
-                <span class="tr-phase-tag">FASE 2 · LOCAL LGPD</span>
+                <div class="tr-uuid">#33cdb1d7</div>
+                <span class="tr-phase-tag">FASE 2 · ABERTO 9B</span>
               </div>
               <div>
                 <span class="tr-col-label">Executor / Agente</span>
                 <span class="badge-agent">Hermes (Loop ReAct)</span>
               </div>
               <div>
-                <span class="tr-col-label">Classe de Modelo</span>
-                <div class="tr-model-name">Modelo Aberto Local</div>
+                <span class="tr-col-label">Modelo</span>
+                <div class="tr-model-name">qwen/qwen3.5-9b</div>
               </div>
               <div>
-                <span class="tr-col-label">Endpoint ToolClient</span>
-                <span class="tr-tool-chip">buscar_documentos()</span>
+                <span class="tr-col-label">Tool Principal</span>
+                <span class="tr-tool-chip">ler_documento()</span>
               </div>
               <div>
                 <span class="tr-col-label">Evidência Documental Auditada</span>
                 <div class="tr-evidence-box">
-                  PROC-DEMO-001 · doc_id: 102
-                  <span>Página Física 2 · Offset [40:180]</span>
+                  PROC-DEMO-001 · DOC-DEMO-001
+                  <span>Páginas 1 e 2 · 2 chamadas · 5,3s</span>
                 </div>
               </div>
               <div>
                 <span class="tr-col-label">Veredito Factual</span>
-                <span class="status-verified">Soberania On-Premise</span>
+                <span class="status-verified">Auditado (1.0)</span>
               </div>
             </div>
 
             <div class="telemetry-run-row" data-phase="fase2">
               <div>
                 <span class="tr-col-label">Run ID (UUID)</span>
-                <div class="tr-uuid">#run-5a08f2</div>
-                <span class="tr-phase-tag">FASE 2 · NUVEM</span>
+                <div class="tr-uuid">#16ef8099</div>
+                <span class="tr-phase-tag">FASE 2 · HIGH-END</span>
               </div>
               <div>
                 <span class="tr-col-label">Executor / Agente</span>
                 <span class="badge-agent langgraph">LangGraph (State DAG)</span>
               </div>
               <div>
-                <span class="tr-col-label">Classe de Modelo</span>
-                <div class="tr-model-name">Modelo Referência Nuvem</div>
+                <span class="tr-col-label">Modelo</span>
+                <div class="tr-model-name">google/gemini-3.1-pro-preview</div>
               </div>
               <div>
-                <span class="tr-col-label">Endpoint ToolClient</span>
+                <span class="tr-col-label">Tool Principal</span>
                 <span class="tr-tool-chip">ler_documento()</span>
               </div>
               <div>
                 <span class="tr-col-label">Evidência Documental Auditada</span>
                 <div class="tr-evidence-box">
-                  PROC-DEMO-001 · doc_id: 101
-                  <span>Página Física 1 · Offset [0:140]</span>
+                  PROC-DEMO-001 · Rubrica Binária
+                  <span>2 chamadas · 15,8s · SR 100%</span>
                 </div>
               </div>
               <div>
                 <span class="tr-col-label">Veredito Factual</span>
-                <span class="status-verified">Baseline Auditado</span>
+                <span class="status-verified">Auditado (1.0)</span>
               </div>
             </div>
           </div>
 
           <div class="telemetry-footer-bar">
-            <span>Contrato: <code>contracts/models.py → ExperimentRun</code> · Rubrica Binária (0 ou 1) · Prazo Final:
-              10/12/2026</span>
-            <a href="resultados.html" class="telemetry-footer-link">Abrir Painel de Resultados &amp; Protocolo Completo
+            <span>Contrato: <code>ExperimentRun</code> · Avaliação comparativa em ambiente controlado</span>
+            <a href="resultados.html" class="telemetry-footer-link">Abrir Painel Completo dos 15 Modelos &amp; Fases 1–2
               →</a>
           </div>
         </div>
@@ -2890,8 +3013,8 @@
       <div class="scale-col">
         <h5>Escopo Experimental</h5>
         <ul>
-          <li>Fase 1: Comparativo de Orquestração</li>
-          <li>Fase 2: Viabilidade de Modelos Locais</li>
+          <li>Fase 1: Orquestração Pareada (GPT-4o mini)</li>
+          <li>Fase 2: 12 Modelos Abertos vs. 3 Nuvem</li>
           <li>Exportações Manuais do SEI</li>
           <li>Dados Tratados ou Sintéticos</li>
         </ul>
@@ -2899,7 +3022,7 @@
       <div class="scale-col">
         <h5>Métricas Oficiais</h5>
         <ul>
-          <li>Taxa de Sucesso com Fundamentação</li>
+          <li>Taxa de Sucesso Verificado (SR)</li>
           <li>Precisão no Uso de Ferramentas (TUA)</li>
           <li>Latência &amp; Número de Passos</li>
           <li>Custo por Tarefa Concluída (CTCE)</li>
@@ -2910,17 +3033,17 @@
         <ul>
           <li>consultar_processo / buscar_documentos</li>
           <li>ler_documento / consultar_requisitos</li>
-          <li>registrar_pendencia (Futura)</li>
-          <li>salvar_minuta (Futura)</li>
+          <li>registrar_pendencia (Idempotente)</li>
+          <li>salvar_minuta (Idempotente)</li>
         </ul>
       </div>
       <div class="scale-col">
         <h5>Modelos Avaliados</h5>
         <ul>
-          <li>Hermes (Loop ReAct Dinâmico)</li>
-          <li>LangGraph (Grafo de Estados)</li>
-          <li>Locais: Qwen 2.5 &amp; Llama 3.1</li>
-          <li>Nuvem: GPT-4o &amp; Claude 3.5</li>
+          <li>Hermes (ReAct) vs. LangGraph (Grafo)</li>
+          <li>Abertos: Qwen 3.5/3/2.5, Llama, Mistral, Gemma, DeepSeek</li>
+          <li>Nuvem: Gemini 3.1 Pro, GPT-5, Claude Sonnet 4.6</li>
+          <li>Gateway Único: OpenRouter</li>
         </ul>
       </div>
     </div>

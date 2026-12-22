@@ -1,0 +1,1564 @@
+/* ==========================================================================
+   Tema Institucional NIAUnDF / CIIA-DF para o Site do Benchmark
+   Substitui integralmente o tema escuro/glass/neon de index.html e resultados.html
+   pelos tokens, tipografia nativa e superfícies claras do portal NIAUnDF.
+   ========================================================================== */
+
+:root {
+  --bg-deep: #ffffff;
+  --bg-navy: #f3f7fb;
+  --bg-card: #ffffff;
+  --bg-card-solid: #f8fbfe;
+  --bg-elevated: #eaf3fa;
+
+  --cobalt-core: #00335f;
+  --cobalt-bright: #1458a8;
+  --cyan-glow: #1458a8;
+  --ice-blue: #4f5d6e;
+  --ice-light: #1b2433;
+
+  --emerald-glow: #1d6b2a;
+  --amber-glow: #92400e;
+  --rose-glow: #8a1f1f;
+
+  --text-white: #1b2433;
+  --text-secondary: #4f5d6e;
+  --text-muted: #4f5d6e;
+
+  --border-glass: #cfe0ef;
+  --border-bright: #1458a8;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Remove elementos decorativos neon/espaciais */
+.ambient-rays,
+.eclipse-horizon-wrap,
+.eclipse-backdrop,
+#heroBokehCanvas,
+.neural-stage-wrap,
+.hud-cross,
+.sparkle-corner {
+  display: none !important;
+}
+
+html,
+body {
+  background-color: #ffffff !important;
+  color: #1b2433 !important;
+  font-family: var(--font-sans) !important;
+  line-height: 1.6;
+}
+
+.container {
+  max-width: 1280px !important;
+}
+
+/* ==========================================================================
+   TOPO INSTITUCIONAL (.navbar -> .topo NIAUnDF)
+   ========================================================================== */
+.navbar {
+  position: sticky !important;
+  top: 0;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid #cfe0ef !important;
+  box-shadow: 0 1px 4px rgba(0, 51, 95, 0.04) !important;
+}
+
+.navbar-inner {
+  max-width: 1280px !important;
+  height: 76px !important;
+  padding: 0 28px !important;
+  gap: 16px !important;
+}
+
+.logo {
+  flex-shrink: 0;
+  color: #00335f !important;
+}
+
+.logo-img {
+  height: 42px !important;
+  width: auto !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  opacity: 1 !important;
+  background: #ffffff;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.nav-menu {
+  gap: 4px !important;
+  flex-wrap: nowrap !important;
+}
+
+.nav-menu a {
+  color: #1b2433 !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  padding: 8px 10px !important;
+  border-radius: 4px !important;
+  white-space: nowrap !important;
+  border-bottom: 2px solid transparent;
+}
+
+.nav-menu a:hover {
+  color: #00335f !important;
+  background: #f3f7fb !important;
+}
+
+.nav-menu a.active,
+.nav-menu a[aria-current="page"] {
+  color: #00335f !important;
+  font-weight: 700 !important;
+  border-bottom-color: #00335f;
+  background: transparent !important;
+}
+
+.nav-actions {
+  flex-shrink: 0;
+  gap: 8px !important;
+}
+
+.navbar .btn-lumine-ghost,
+.nav-search-pill {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  padding: 8px 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.navbar .btn-lumine-ghost:hover,
+.nav-search-pill:hover {
+  background: #eaf3fa !important;
+  border-color: #1458a8 !important;
+}
+
+.navbar .btn-pill-white,
+.navbar .nav-cta-pill {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border: 1px solid #00335f !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  padding: 9px 16px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+.navbar .btn-pill-white:hover,
+.navbar .nav-cta-pill:hover {
+  background: #1458a8 !important;
+  border-color: #1458a8 !important;
+}
+
+.nav-hamburger-btn {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+.hamburger-line {
+  background: #00335f !important;
+}
+
+.mobile-nav-drawer {
+  background: #ffffff !important;
+  border-bottom: 1px solid #cfe0ef !important;
+  box-shadow: 0 12px 28px rgba(0, 51, 95, 0.12) !important;
+}
+
+.mobile-nav-link {
+  background: #f3f7fb !important;
+  color: #1b2433 !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.mobile-nav-btn.primary {
+  background: #00335f !important;
+  color: #ffffff !important;
+}
+
+.mobile-nav-btn.ghost {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+@media (max-width: 1100px) {
+  .nav-menu {
+    display: none !important;
+  }
+  .nav-hamburger-btn {
+    display: flex !important;
+  }
+}
+
+/* ==========================================================================
+   HERÓI INSTITUCIONAL (.hero-section e .hero-benchmark -> .heroi NIAUnDF)
+   ========================================================================== */
+.hero-section,
+.hero-benchmark {
+  background: linear-gradient(125deg, #00284d 0%, #00335f 58%, #0c4d8a 100%) !important;
+  color: #ffffff !important;
+  padding: 72px 0 68px !important;
+  min-height: auto !important;
+  margin-top: 0 !important;
+}
+
+.hero-section .hero-title,
+.hero-benchmark .hero-title {
+  color: #ffffff !important;
+  background: none !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: none !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.015em;
+}
+
+.hero-section .hero-subtitle,
+.hero-benchmark .hero-subtitle {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+.hero-section strong,
+.hero-benchmark strong {
+  color: #ffffff !important;
+}
+
+.beta-pill,
+.hero-meta-strip .meta-tag-chip,
+.hero-quote-rule {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.beta-pill svg {
+  fill: #ffffff !important;
+}
+
+.hero-section .btn-lumine-primary,
+.hero-benchmark .btn-lumine-primary {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #ffffff !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+.hero-section .btn-lumine-ghost,
+.hero-benchmark .btn-lumine-ghost {
+  background: rgba(0, 34, 66, 0.35) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+/* Card de destaque à direita no herói de resultados.html */
+.best-reported-card {
+  background: #ffffff !important;
+  color: #1b2433 !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 4px solid #1458a8 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 12px 30px rgba(0, 20, 42, 0.25) !important;
+  backdrop-filter: none !important;
+}
+
+.best-reported-card .brc-eyebrow,
+.best-reported-card .brc-model-name,
+.best-reported-card .brc-score-big,
+.best-reported-card strong {
+  color: #00335f !important;
+}
+
+.best-reported-card .brc-model-sub,
+.best-reported-card .brc-footer-note,
+.best-reported-card .brc-sovereign-row {
+  color: #4f5d6e !important;
+}
+
+.best-reported-card .brc-pill {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.best-reported-card .brc-divider {
+  background: #cfe0ef !important;
+}
+
+/* ==========================================================================
+   SEÇÕES E TÍTULOS
+   ========================================================================== */
+.section-wrap,
+.section-block {
+  padding: 56px 0 !important;
+  background: #ffffff !important;
+}
+
+.section-wrap:nth-of-type(even),
+.section-block:nth-of-type(even) {
+  background: #eaf3fa !important;
+}
+
+.stepped-pills-banner {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 0 22px 0 !important;
+}
+
+.section-eyebrow {
+  display: inline-block;
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+  padding: 3px 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.section-wrap:nth-of-type(even) .section-eyebrow,
+.section-block:nth-of-type(even) .section-eyebrow {
+  background: #ffffff !important;
+}
+
+.section-title {
+  color: #00335f !important;
+  background: none !important;
+  -webkit-text-fill-color: #00335f !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+}
+
+.stepped-pills-banner p {
+  color: #4f5d6e !important;
+}
+
+/* ==========================================================================
+   1. COORDENAÇÃO E EQUIPES (index.html)
+   ========================================================================== */
+.coordinator-card {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 14px rgba(0, 51, 95, 0.06) !important;
+  backdrop-filter: none !important;
+}
+
+.coordinator-card::before,
+.coordinator-card::after {
+  display: none !important;
+}
+
+.coordinator-badge-pill {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+.coordinator-info h3,
+.coordinator-role {
+  color: #00335f !important;
+}
+
+.coordinator-desc {
+  color: #4f5d6e !important;
+}
+
+.coordinator-avatar-wrap {
+  border-color: #cfe0ef !important;
+  box-shadow: none !important;
+}
+
+.hierarchy-stem {
+  background: #cfe0ef !important;
+}
+
+.hierarchy-branch-label {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.hierarchy-connector {
+  border-color: #cfe0ef !important;
+}
+
+.bento-team-card,
+.bento-team-card.vivid,
+.bento-team-card.obsidian-dark {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 10px rgba(0, 51, 95, 0.05) !important;
+  color: #1b2433 !important;
+}
+
+.bento-team-card::before,
+.bento-team-card::after {
+  display: none !important;
+}
+
+.bento-team-num {
+  color: #1458a8 !important;
+  font-weight: 700 !important;
+}
+
+.bento-team-card .tag {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+.bento-team-title {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+}
+
+.bento-manager-profile {
+  background: #f3f7fb !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+.bento-manager-tag {
+  color: #1458a8 !important;
+}
+
+.bento-manager-name {
+  color: #00335f !important;
+}
+
+.bento-manager-sub,
+.bento-team-desc {
+  color: #4f5d6e !important;
+}
+
+.bento-chip {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+/* ==========================================================================
+   2. O PROBLEMA E DESENHO EXPERIMENTAL (index.html)
+   ========================================================================== */
+.frosted-venn-card,
+.crystal-monolith-card,
+.hud-frame-panel {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 10px rgba(0, 51, 95, 0.05) !important;
+  color: #1b2433 !important;
+}
+
+.frosted-venn-card *,
+.crystal-monolith-card * {
+  text-shadow: none !important;
+}
+
+.frosted-venn-card .editorial-serif-heading,
+.crystal-monolith-card .editorial-serif-heading,
+.hud-panel-header {
+  color: #00335f !important;
+  font-family: var(--font-sans) !important;
+  font-style: normal !important;
+  font-weight: 800 !important;
+}
+
+.frosted-venn-card span,
+.frosted-venn-card div,
+.crystal-monolith-card p,
+.crystal-monolith-card span {
+  color: #1b2433 !important;
+}
+
+.venn-circle {
+  background: #eaf3fa !important;
+  border: 1.5px solid #1458a8 !important;
+  color: #1b2433 !important;
+}
+
+.venn-circle .venn-label {
+  color: #00335f !important;
+}
+
+.venn-circle .venn-sub {
+  color: #4f5d6e !important;
+}
+
+.venn-intersection {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 4px 12px rgba(0, 51, 95, 0.2) !important;
+}
+
+.venn-intersection * {
+  color: #ffffff !important;
+}
+
+.monolith-canvas-stage {
+  display: none !important;
+}
+
+.monolith-question-box {
+  background: #f3f7fb !important;
+  border: 1px solid #cfe0ef !important;
+  border-left: 4px solid #00335f !important;
+  border-radius: 6px !important;
+  color: #1b2433 !important;
+}
+
+.monolith-question-box strong {
+  color: #00335f !important;
+}
+
+.hud-report-col {
+  background: #f8fbfe !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+.hud-report-pill {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.hud-bullet-list li {
+  color: #4f5d6e !important;
+}
+
+.hud-bullet-list li strong {
+  color: #00335f !important;
+}
+
+.hud-tabs-mobile .hud-tab-btn {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.hud-tabs-mobile .hud-tab-btn.active {
+  background: #00335f !important;
+  color: #ffffff !important;
+}
+
+/* ==========================================================================
+   3. PARIDADE ESTRITA (index.html)
+   ========================================================================== */
+.hud-feature-box {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 51, 95, 0.05) !important;
+}
+
+.hud-icon-badge {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 6px !important;
+}
+
+.hud-feature-title {
+  color: #00335f !important;
+}
+
+.hud-feature-box p {
+  color: #4f5d6e !important;
+}
+
+.hud-feature-box code {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  font-family: var(--font-mono) !important;
+}
+
+.hud-portal-center {
+  background: #eaf3fa !important;
+  border: 2px solid #00335f !important;
+  box-shadow: 0 4px 16px rgba(0, 51, 95, 0.08) !important;
+}
+
+.portal-center-label {
+  color: #00335f !important;
+}
+
+.pedestal-node {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 51, 95, 0.05) !important;
+}
+
+.pedestal-node.write {
+  border-top-color: #92400e !important;
+}
+
+.pedestal-type {
+  color: #1458a8 !important;
+  font-weight: 700 !important;
+}
+
+.pedestal-node.write .pedestal-type {
+  color: #92400e !important;
+}
+
+.pedestal-name {
+  color: #00335f !important;
+  font-family: var(--font-mono) !important;
+  font-size: 13px !important;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   5. TELEMETRIA E EXECUÇÕES RECENTES (index.html)
+   ========================================================================== */
+.telemetry-hud-panel {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 14px rgba(0, 51, 95, 0.06) !important;
+}
+
+.telemetry-console-eyebrow {
+  color: #1458a8 !important;
+}
+
+.telemetry-console-title {
+  color: #00335f !important;
+}
+
+.dash-tab {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+.dash-tab.active {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border-color: #00335f !important;
+}
+
+.telemetry-kpi-card {
+  background: #f8fbfe !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+.telemetry-kpi-tag {
+  color: #4f5d6e !important;
+}
+
+.telemetry-kpi-val {
+  color: #1458a8 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-kpi-sub {
+  color: #4f5d6e !important;
+}
+
+.telemetry-run-row {
+  background: #f8fbfe !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+.telemetry-run-row:hover {
+  background: #ffffff !important;
+  border-color: #1458a8 !important;
+}
+
+.tr-col-label {
+  color: #4f5d6e !important;
+}
+
+.tr-uuid,
+.tr-model-name {
+  color: #00335f !important;
+}
+
+.tr-phase-tag {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.badge-agent.hermes {
+  background: #eef2ff !important;
+  color: #1e3a8a !important;
+  border: 1px solid #c7d2fe !important;
+}
+
+.badge-agent.langgraph {
+  background: #e6f4f1 !important;
+  color: #0d5c4f !important;
+  border: 1px solid #b4dcd4 !important;
+}
+
+.tr-tool-chip {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  font-family: var(--font-mono) !important;
+}
+
+.tr-evidence-box {
+  color: #4f5d6e !important;
+}
+
+.status-verified {
+  background: #e8f6e9 !important;
+  color: #1d6b2a !important;
+  border: 1px solid #b7dfc0 !important;
+}
+
+.telemetry-footer-bar {
+  border-top: 1px solid #cfe0ef !important;
+  color: #4f5d6e !important;
+}
+
+.telemetry-footer-bar code {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.telemetry-footer-link {
+  color: #1458a8 !important;
+  font-weight: 700 !important;
+}
+
+/* ==========================================================================
+   PÁGINA DE RESULTADOS (resultados.html)
+   ========================================================================== */
+.leaders-heading-group h2,
+.leaders-heading-group p {
+  color: #00335f !important;
+}
+
+.leaders-heading-group p {
+  color: #4f5d6e !important;
+}
+
+.view-pill-btn {
+  background: #ffffff !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+.view-pill-btn.active {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border-color: #00335f !important;
+}
+
+.leader-card,
+.amortization-card,
+.categories-matrix-card,
+.table-panel-card,
+.finding-card,
+.tier-explain-card,
+.trust-banner-card,
+.spec-section-box,
+.how-to-read-box,
+.faq-item,
+.pillar-card {
+  background: #ffffff !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 51, 95, 0.05) !important;
+  color: #1b2433 !important;
+  backdrop-filter: none !important;
+}
+
+.leader-card.rank-1 {
+  border-top-color: #1458a8 !important;
+}
+
+.lc-title-wrap h3,
+.lc-score-num,
+.lc-metric-val,
+.amort-head h3,
+.cat-tier-head,
+.finding-card h4,
+.pillar-head h4,
+.tier-dot-title,
+.trust-banner-title,
+.faq-item summary {
+  color: #00335f !important;
+}
+
+.lc-provider-rank,
+.lc-metric-name,
+.lc-score-label,
+.lc-ci-range,
+.lc-footer,
+.finding-card p,
+.tier-sub,
+.trust-banner-sub,
+.trust-col,
+.trust-footnote,
+.htr-item,
+.faq-item p,
+.spec-col-item {
+  color: #4f5d6e !important;
+}
+
+.lc-icon-box,
+.pillar-num {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.lc-tier-badge,
+.pillar-weight,
+.row-count-badge,
+.kbd-tag,
+.pillar-code-tags span {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.lc-bar-track,
+.dual-bar-track {
+  background: #eaf3fa !important;
+}
+
+.lc-bar-fill,
+.dual-bar-fill.hermes {
+  background: #00335f !important;
+}
+
+.dual-bar-fill.langgraph {
+  background: #0d5c4f !important;
+}
+
+.filter-input,
+.filter-select {
+  background: #ffffff !important;
+  color: #1b2433 !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 4px !important;
+}
+
+.bench-score-table {
+  color: #1b2433 !important;
+}
+
+.bench-score-table thead th {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border-bottom: 2px solid #cfe0ef !important;
+}
+
+.bench-score-table tbody td {
+  color: #1b2433 !important;
+  border-bottom: 1px solid #cfe0ef !important;
+}
+
+.bench-score-table tbody tr:hover {
+  background: #f8fbfe !important;
+}
+
+.highlight-cn {
+  color: #00335f !important;
+  font-weight: 700 !important;
+}
+
+.snapshot-date.supported {
+  background: #e8f6e9 !important;
+  color: #1d6b2a !important;
+  border: 1px solid #b7dfc0 !important;
+}
+
+.snapshot-date.estimated {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #f3d27a !important;
+}
+
+.cat-tier-box {
+  background: #f8fbfe !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+}
+
+/* ==========================================================================
+   RODAPÉ INSTITUCIONAL (.scale-frame-footer -> .rodape-site NIAUnDF)
+   ========================================================================== */
+.scale-frame-footer {
+  background: #00335f !important;
+  color: #dbe5f5 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+  padding: 48px 32px !important;
+}
+
+.scale-frame-footer * {
+  box-shadow: none !important;
+}
+
+.scale-frame-top {
+  max-width: 1280px;
+  margin: 0 auto 28px;
+  color: #ffffff !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+  padding-bottom: 16px;
+}
+
+.scale-frame-links {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.scale-col h5 {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700;
+}
+
+.scale-col li,
+.scale-col a {
+  color: #dbe5f5 !important;
+}
+
+.scale-watermark {
+  max-width: 1280px;
+  margin: 28px auto 0;
+  color: rgba(255, 255, 255, 0.14) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.14) !important;
+  background: none !important;
+}
+
+/* ==========================================================================
+   CORREÇÕES FINAS DE CONTRASTE E LEGIBILIDADE (RODADA 2)
+   ========================================================================== */
+
+/* 1. Hermes e LangGraph: fundo escuro nítido com texto branco */
+.badge-agent.hermes,
+.orch-pill.hermes {
+  background: #00335f !important;
+  color: #ffffff !important;
+  border: 1px solid #00335f !important;
+  font-weight: 600 !important;
+}
+
+.badge-agent.langgraph,
+.orch-pill.langgraph {
+  background: #0d5c4f !important;
+  color: #ffffff !important;
+  border: 1px solid #0d5c4f !important;
+  font-weight: 600 !important;
+}
+
+/* 2. Balão azul escuro central do Venn: manter azul escuro com letra branca */
+.frosted-venn-card .venn-intersection,
+.frosted-venn-card .venn-intersection *,
+.frosted-venn-card .venn-intersection span,
+.frosted-venn-card .venn-intersection div {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 3. Fases 1 e 2 (resultados.html): blocos à esquerda e títulos à direita */
+.amort-model-block {
+  background: #f8fbfe !important;
+  border: 1px solid #cfe0ef !important;
+  border-radius: 6px !important;
+  color: #1b2433 !important;
+}
+
+.amort-head,
+.amort-head span {
+  color: #00335f !important;
+  font-weight: 700 !important;
+}
+
+.amort-delta {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  font-weight: 700 !important;
+}
+
+.dual-bar-row,
+.dual-bar-label {
+  color: #1b2433 !important;
+}
+
+.cat-tier-head h4 {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+  font-weight: 700 !important;
+}
+
+.cat-tier-head span {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  font-weight: 600 !important;
+}
+
+.cat-tier-box p {
+  color: #4f5d6e !important;
+}
+
+/* 4. Especificações, Pilares, Achados e Faixa de Confiabilidade */
+.spec-col-item span {
+  color: #4f5d6e !important;
+}
+
+.spec-col-item strong,
+.spec-section-box h3,
+.spec-section-box h4,
+.pillar-card h3,
+.pillar-card h4,
+.pillar-card strong,
+.finding-card h3,
+.finding-card h4,
+.finding-card strong,
+.tier-explain-card h3,
+.tier-explain-card h4,
+.tier-explain-card strong,
+.how-to-read-box h3,
+.how-to-read-box h4,
+.how-to-read-box strong {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+}
+
+.spec-section-box p,
+.pillar-card p,
+.finding-card p,
+.tier-explain-card p,
+.how-to-read-box p,
+.trust-col,
+.trust-col p,
+.trust-col strong {
+  color: #1b2433 !important;
+}
+
+.trust-badge {
+  font-weight: 700 !important;
+}
+
+.trust-badge.green {
+  background: #e8f6e9 !important;
+  color: #1d6b2a !important;
+  border: 1px solid #b7dfc0 !important;
+}
+
+.trust-badge.blue {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+}
+
+.trust-badge.amber {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #f3d27a !important;
+}
+
+/* 5. Painel de destaque no herói de resultados.html (100% SR e $0,00124) */
+.best-reported-card .brc-score-big,
+.best-reported-card .brc-score-big span {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+  background: none !important;
+}
+
+.best-reported-card .brc-sovereign-row {
+  background: #eaf3fa !important;
+  border: 1px solid #cfe0ef !important;
+  color: #1b2433 !important;
+}
+
+.best-reported-card .brc-sovereign-row .right-score,
+.best-reported-card .brc-sovereign-row .right-score * {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+}
+
+/* 6. Tabela de Leaderboard (resultados.html): alto contraste sobre fundo claro */
+.bench-score-table .rank-cell,
+.bench-score-table .model-config-cell strong,
+.bench-score-table .score-inline-val,
+.bench-score-table .mono-metric {
+  color: #00335f !important;
+  font-weight: 700 !important;
+}
+
+.bench-score-table .provider-meta,
+.bench-score-table .score-declared-sub {
+  color: #4f5d6e !important;
+}
+
+.bench-score-table .score-inline-track {
+  background: #eaf3fa !important;
+}
+
+.weight-tag.open {
+  background: #e8f6e9 !important;
+  color: #1d6b2a !important;
+  border: 1px solid #b7dfc0 !important;
+  font-weight: 600 !important;
+}
+
+.weight-tag.closed {
+  background: #eaf3fa !important;
+  color: #00335f !important;
+  border: 1px solid #cfe0ef !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   AJUSTES FINOS: PARIDADE COMPACTA, BADGE HERMES E TÍTULOS FAQ (RODADA 3)
+   ========================================================================== */
+
+/* 1. Paridade Experimental: remover canvas giratório e compactar o centro */
+#hudCoreCanvas {
+  display: none !important;
+}
+
+.parity-hud-grid {
+  grid-template-columns: 1fr 210px 1fr !important;
+  gap: 20px !important;
+  align-items: center !important;
+}
+
+.hud-portal-center {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 22px 18px !important;
+  border-radius: 8px !important;
+  background: #eaf3fa !important;
+  border: 1px solid #cfe0ef !important;
+  border-top: 3px solid #00335f !important;
+  box-shadow: 0 2px 8px rgba(0, 51, 95, 0.05) !important;
+  animation: none !important;
+}
+
+.portal-center-label {
+  position: static !important;
+  transform: none !important;
+  text-align: center !important;
+  color: #00335f !important;
+}
+
+.portal-center-label small {
+  color: #1458a8 !important;
+  font-weight: 700 !important;
+}
+
+.portal-center-label strong {
+  color: #00335f !important;
+  font-size: 16px !important;
+}
+
+@media (max-width: 960px) {
+  .parity-hud-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 2. Amostra de Execuções: Hermes com fundo azul claro e fonte azul escura */
+.badge-agent {
+  background: #dbeafe !important;
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+  border: 1px solid #93c5fd !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.badge-agent.langgraph {
+  background: #e6f4f1 !important;
+  color: #0d5c4f !important;
+  -webkit-text-fill-color: #0d5c4f !important;
+  border: 1px solid #b4dcd4 !important;
+}
+
+/* 3. Títulos do FAQ / Achados Esperados (h5 e outros headings em seções claras) */
+.faq-item h5,
+.faq-item h4,
+.faq-item h3,
+.faq-item summary,
+.section-block h5,
+.section-wrap h5 {
+  color: #00335f !important;
+  -webkit-text-fill-color: #00335f !important;
+  font-weight: 700 !important;
+}
+
+/* ==========================================================================
+   REMOÇÃO TOTAL DE GLOWS, BLURS E BRILHOS COLORIDOS (RODADA 4)
+   ========================================================================== */
+
+/* Desativa pseudo-elementos de brilho/orb/flare em cards, badges e seções */
+.best-reported-card::before,
+.best-reported-card::after,
+.leader-card::before,
+.leader-card::after,
+.amortization-card::before,
+.amortization-card::after,
+.categories-matrix-card::before,
+.categories-matrix-card::after,
+.table-panel-card::before,
+.table-panel-card::after,
+.finding-card::before,
+.finding-card::after,
+.pillar-card::before,
+.pillar-card::after,
+.tier-explain-card::before,
+.tier-explain-card::after,
+.trust-banner-card::before,
+.trust-banner-card::after,
+.spec-section-box::before,
+.spec-section-box::after,
+.how-to-read-box::before,
+.how-to-read-box::after,
+.faq-item::before,
+.faq-item::after,
+.pedestal-node::before,
+.pedestal-node::after,
+.hud-feature-box::before,
+.hud-feature-box::after,
+.hud-frame-panel::before,
+.hud-frame-panel::after,
+.hud-report-col::before,
+.hud-report-col::after,
+.hud-portal-center::before,
+.hud-portal-center::after,
+.frosted-venn-card::before,
+.frosted-venn-card::after,
+.crystal-monolith-card::before,
+.crystal-monolith-card::after,
+.telemetry-hud-panel::before,
+.telemetry-hud-panel::after,
+.telemetry-kpi-card::before,
+.telemetry-kpi-card::after,
+.telemetry-run-row::before,
+.telemetry-run-row::after,
+.bento-team-card::before,
+.bento-team-card::after,
+.coordinator-card::before,
+.coordinator-card::after,
+.brc-pill::before,
+.brc-pill::after,
+.hero-section::before,
+.hero-section::after,
+.hero-benchmark::before,
+.hero-benchmark::after,
+.section-wrap::before,
+.section-wrap::after,
+.section-block::before,
+.section-block::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Remove qualquer glow de texto, ponto de status, barra de progresso e badge */
+*,
+*::before,
+*::after {
+  text-shadow: none !important;
+}
+
+.live-dot,
+.lc-status-dot,
+.brc-pill,
+.orch-pill,
+.weight-tag,
+.badge-agent,
+.status-verified,
+.trust-badge,
+.snapshot-date,
+.etiqueta,
+.tag,
+.bento-chip,
+.tr-tool-chip,
+.tr-phase-tag,
+.hud-report-pill,
+.beta-pill,
+.meta-tag-chip,
+.lc-bar-fill,
+.dual-bar-fill,
+.score-inline-fill,
+.dash-tab,
+.view-pill-btn,
+.filter-btn,
+.btn-lumine-primary,
+.btn-lumine-ghost,
+.btn-pill-white {
+  box-shadow: none !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+}
+
+/* Remove glow dos cards principais mantendo apenas a sombra sutil neutra do NIAUnDF */
+.coordinator-card,
+.bento-team-card,
+.frosted-venn-card,
+.crystal-monolith-card,
+.hud-frame-panel,
+.hud-feature-box,
+.hud-portal-center,
+.pedestal-node,
+.telemetry-hud-panel,
+.telemetry-kpi-card,
+.telemetry-run-row,
+.best-reported-card,
+.leader-card,
+.amortization-card,
+.categories-matrix-card,
+.table-panel-card,
+.finding-card,
+.tier-explain-card,
+.trust-banner-card,
+.spec-section-box,
+.how-to-read-box,
+.faq-item,
+.pillar-card {
+  box-shadow: 0 2px 8px rgba(0, 51, 95, 0.05) !important;
+  filter: none !important;
+}
+
+/* Garante que as barras da tabela geradas via JS também fiquem sem glow */
+.score-inline-fill {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   HERÓI INSTITUCIONAL COM FOTO DE BRASÍLIA (PADRÃO IDÊNTICO AO NIAUnDF)
+   ========================================================================== */
+.hero-section {
+  background-color: #002242 !important;
+  background-image:
+    linear-gradient(90deg, #002242 0%, rgba(0, 40, 77, 0.94) 38%, rgba(0, 51, 95, 0.48) 68%, rgba(0, 34, 66, 0.22) 100%),
+    url("../img/hero-brasilia.jpg") !important;
+  background-position: center right !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  padding: 96px 0 88px !important;
+}
+
+.hero-section .hero-center {
+  text-align: left !important;
+  align-items: flex-start !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+  max-width: 720px !important;
+}
+
+.hero-section .hero-title {
+  text-align: left !important;
+  max-width: 24ch !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  font-size: clamp(32px, 4.2vw, 52px) !important;
+  line-height: 1.12 !important;
+}
+
+.hero-section .hero-subtitle {
+  text-align: left !important;
+  max-width: 58ch !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  font-size: 18.5px !important;
+}
+
+.hero-section .hero-cta-group {
+  justify-content: flex-start !important;
+}
+
+@media (max-width: 719px) {
+  .hero-section {
+    padding: 56px 0 48px !important;
+    background-position: 75% center !important;
+    background-image:
+      linear-gradient(180deg, rgba(0, 34, 66, 0.92) 0%, rgba(0, 40, 77, 0.82) 72%, rgba(0, 51, 95, 0.74) 100%),
+      url("../img/hero-brasilia.jpg") !important;
+  }
+
+  .hero-section .hero-title {
+    font-size: clamp(26px, 7vw, 36px) !important;
+  }
+
+  .hero-section .hero-subtitle {
+    font-size: 16.5px !important;
+  }
+}
+
+/* ==========================================================================
+   POLIMENTO DE RESPONSIVIDADE (DESKTOP, TABLET E MOBILE)
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip !important;
+}
+
+.table-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1100px) {
+  .navbar .desktop-only {
+    display: none !important;
+  }
+}
+
+@media (max-width: 719px) {
+  .container {
+    padding-left: 18px !important;
+    padding-right: 18px !important;
+  }
+
+  .navbar-inner {
+    height: 64px !important;
+    padding: 0 16px !important;
+    gap: 10px !important;
+  }
+
+  .logo-img {
+    height: 36px !important;
+  }
+
+  .navbar .nav-cta-pill,
+  .navbar .btn-pill-white {
+    padding: 7px 12px !important;
+    font-size: 12.5px !important;
+  }
+
+  .hero-benchmark {
+    padding: 48px 0 42px !important;
+  }
+
+  .hero-split-grid,
+  .duel-grid,
+  .leaders-three-grid,
+  .four-pillars-grid,
+  .findings-grid,
+  .status-tiers-grid,
+  .spec-four-cols,
+  .trust-columns,
+  .editorial-deck-grid,
+  .cobalt-bento-grid,
+  .hud-reports-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .section-wrap,
+  .section-block {
+    padding: 38px 0 !important;
+  }
+
+  .telemetry-run-row {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .scale-frame-footer {
+    padding: 36px 18px !important;
+  }
+
+  .scale-frame-links {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+
+  .scale-frame-top {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-section .hero-cta-group {
+    flex-direction: column !important;
+    width: 100%;
+  }
+
+  .hero-section .hero-cta-group a {
+    width: 100% !important;
+    text-align: center !important;
+  }
+
+  .pedestals-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .table-filters-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .filter-input,
+  .filter-select {
+    width: 100% !important;
+  }
+
+  .navbar .nav-cta-pill {
+    display: none !important;
+  }
+}
